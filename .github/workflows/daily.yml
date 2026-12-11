@@ -1,0 +1,74 @@
+name: Суды Wildberries
+on:
+  schedule:
+    - cron: "10 6 * * *" # 9:10 по Москве, GitHub может запустить позже
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "report: обновить сайт без сбора; run: собрать дела и опубликовать сводку"
+        type: choice
+        options: [report, run]
+        default: report
+concurrency:
+  group: wb-courts
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+  actions: write
+jobs:
+  daily:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    env:
+      TZ: Europe/Moscow
+      MODE: ${{ inputs.mode || 'run' }}
+      SITE_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - name: Достать базу
+        run: |
+          git fetch --depth 1 origin state
+          mkdir -p data site
+          git show FETCH_HEAD:cases.db > data/cases.db
+          git show FETCH_HEAD:bot_state.json > data/bot_state.json
+      - name: Собрать дела и страницу
+        run: python robot.py "$MODE"
+        env:
+          PUBLIC_DIR: site
+          CHECKO_API_KEY: ${{ secrets.CHECKO_API_KEY }}
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+      - id: pages
+        uses: actions/deploy-pages@v5
+      - name: Опубликовать сводку в канал
+        if: env.MODE == 'run'
+        run: |
+          if [ -z "$CHANNEL_ID" ]; then echo "Канал ещё не подключён, публикация пропущена"; exit 0; fi
+          python bot.py post
+        env:
+          BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+          CHANNEL_ID: ${{ secrets.CHANNEL_ID }}
+      - name: Сохранить базу
+        if: always() && hashFiles('data/cases.db') != ''
+        run: |
+          mkdir "$RUNNER_TEMP/state" && cp data/cases.db data/bot_state.json "$RUNNER_TEMP/state/"
+          cd "$RUNNER_TEMP/state"
+          git init -q -b state
+          git -c user.name=robot -c user.email=robot@users.noreply.github.com add .
+          git -c user.name=robot -c user.email=robot@users.noreply.github.com commit -qm "База дел"
+          git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" state
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - name: Не дать GitHub отключить расписание через 60 дней
+        if: always()
+        run: gh workflow enable daily.yml
+        env:
+          GH_TOKEN: ${{ github.token }}

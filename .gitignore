@@ -1,0 +1,11 @@
+.env
+.venv/
+__pycache__/
+data/
+acts/*.pdf
+report.html
+demo.html
+# Описание хостинга владельца, в публичный репозиторий не выкладывать
+GROK.md
+hosting/
+.DS_Store

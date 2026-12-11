@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><title>Суды Wildberries</title>
+<style>
+:root{--page:#f9f9f9;--card:#fff;--ink:#191919;--ink2:#666;--line:#e7e7e7;--accent:#2370cd;--good:#0aac23;--warn:#fbb315;--bad:#dc3c3d;--wait:#84b9f3;--none:#c2c2c2;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--page:#0b0b0b;--card:#191919;--ink:#efefef;--ink2:#9c9c9c;--line:#303030;--accent:#6aabf1;--wait:#1b64be;--none:#474747;color-scheme:dark}}
+*{box-sizing:border-box}body{margin:0;background:var(--page);color:var(--ink);font:15px/1.45 system-ui,sans-serif}
+main{max-width:1180px;margin:auto;padding:24px 16px 60px}h1{font-size:26px;margin:0}h2{font-size:17px;margin:0 0 10px}
+.sub{color:var(--ink2);margin:4px 0 18px}.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:14px}
+.demo{background:var(--warn);color:#0b0b0b;font-weight:600;border-radius:10px;padding:12px 16px;margin-bottom:14px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:12px;margin-bottom:14px}.tiles .card{margin:0}
+.num{font-size:28px;font-weight:650;font-variant-numeric:tabular-nums}.lbl{color:var(--ink2);font-size:13px}
+.bar{display:flex;gap:2px;height:18px;margin-bottom:10px}.bar i{display:block;min-width:3px;border-radius:3px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px}.dot{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}
+.filters{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}input,select,button{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:7px 10px;max-width:100%}
+input[type=search]{flex:1 1 220px}button{cursor:pointer}button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--card)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.wrap{overflow-x:auto}table{border-collapse:collapse;width:100%;min-width:820px}th,td{text-align:left;padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:13px;color:var(--ink2);font-weight:500}td.r,th.r{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}.nw{white-space:nowrap}
+a{color:var(--accent)}.small{font-size:13px;color:var(--ink2)}.more{background:none;border:0;padding:0;color:var(--accent);text-align:left}
+.det{background:var(--page);padding:14px;border-radius:8px}.det h3{font-size:14px;margin:12px 0 3px}.det p,.det ul{margin:0 0 6px}.det ul{padding-left:20px}blockquote{margin:6px 0;padding-left:12px;border-left:3px solid var(--line)}
+.ev{margin:0;padding:0;list-style:none;max-height:260px;overflow:auto}.ev li{padding:5px 0;border-bottom:1px solid var(--line)}
+</style></head><body><main id="app"></main>
+<script>
+const D=/*DATA*/null;
+const RES={"проиграл":["WB проиграл","var(--bad)","✕"],"частично":["Частично","var(--warn)","◐"],"выиграл":["WB выиграл","var(--good)","✓"],"рассматривается":["Рассматривается","var(--wait)","…"],"без победителя":["Без победителя","var(--none)","–"],"вне подсчёта":["Вне подсчёта","var(--none)","·"]};
+const against=c=>c.result=="проиграл"||(c.result=="частично"&&c.role=="ответчик");
+const PRE=[["all","Все дела",()=>true],["against","Удачные против WB",against],["wb","WB выиграл",c=>c.result=="выиграл"],["wait","Рассматриваются",c=>c.result=="рассматривается"],["todo","Нужен разбор",c=>against(c)&&!c.analyses.length],["done","С разбором",c=>c.analyses.length>0]];
+const app=document.getElementById("app");
+// Весь текст вставляется через textContent, поэтому данные не могут стать разметкой.
+function el(t,p={},...k){const e=document.createElement(t);for(const[a,v]of Object.entries(p)){if(a.startsWith("on"))e.addEventListener(a.slice(2),v);else if(a=="class")e.className=v;else if(a=="style")e.style.cssText=v;else e.setAttribute(a,v)}e.append(...k.filter(x=>x!=null));return e}
+const n=x=>x.toLocaleString("ru-RU"),rub=x=>x==null?"не указана":n(Math.round(x))+" ₽",dt=s=>s?s.slice(0,10).split("-").reverse().join("."):"";
+const big=x=>x>=1e9?n(+(x/1e9).toFixed(1))+" млрд ₽":x>=1e6?n(+(x/1e6).toFixed(1))+" млн ₽":rub(x);
+const weak=c=>["Низкая","Не определена"].includes(c.confidence)&&["выиграл","проиграл","частично"].includes(c.result);
+const badge=r=>el("span",{class:"nw"},el("span",{class:"dot",style:"background:"+RES[r][1]}),RES[r][2]+" "+RES[r][0]);
+const kad=(u,t)=>/^https:\/\/kad\.arbitr\.ru\//.test(u)?el("a",{href:u,target:"_blank",rel:"noopener noreferrer"},t):el("span",{},t);
+const S={pre:"all",q:"",role:"",court:"",from:"",min:"",sort:"date",lim:100,open:new Set()};
+const opt=(v,t)=>el("option",{value:v},t);
+function ctl(key,node){node.addEventListener("input",()=>{S[key]=node.value;S.lim=100;draw()});return node}
+const count=D.cases.length,today=D.events.filter(e=>e.day==D.today);
+if(D.demo)app.append(el("div",{class:"demo"},"ДЕМО-ДАННЫЕ. Все дела, стороны и суммы ниже вымышлены и нужны только для показа интерфейса."));
+app.append(el("h1",{},"Суды Wildberries"),el("p",{class:"sub"},`Отчёт собран ${D.built}. `+(D.demo?"":`Глубина: ${D.coverage.months} мес., проверено ${D.coverage.done} из ${D.coverage.total} порций данных.`+(D.coverage.done<D.coverage.total?" База ещё неполная, цифры изменятся.":""))));
+const tiles=el("div",{class:"tiles"}),bar=el("div",{class:"bar"}),leg=el("div",{class:"legend"}),body=el("tbody"),foot=el("p",{class:"small"}),pres=el("div",{class:"filters"});
+app.append(tiles,el("section",{class:"card"},el("h2",{},"Чем закончились дела"),bar,leg));
+const NAMES={new:"новое дело",result:"изменился результат",outcome_text:"изменился исход",active:"изменился статус",next_date:"дата заседания"};
+const evText=e=>{const v=x=>e.kind=="next_date"?dt(x)||"нет":e.kind=="active"?(x=="1"?"рассматривается":"не активно"):RES[x]?RES[x][0]:x||"нет";return e.kind=="new"?"новое дело, "+v(e.new):NAMES[e.kind]+": "+v(e.old)+" → "+v(e.new)};
+app.append(el("section",{class:"card"},el("h2",{},"Изменения за 7 дней: "+n(D.events.length)+", сегодня: "+n(today.length)),D.events.length?el("ul",{class:"ev"},...D.events.slice(0,300).map(e=>el("li",{},el("span",{class:"small"},dt(e.day)+"  "),el("button",{class:"more",onclick:()=>{q.value=S.q=e.number;S.pre="all";draw();q.scrollIntoView({block:"center"})}},e.number)," "+evText(e)))):el("p",{class:"small"},"Изменений нет.")));
+const q=ctl("q",el("input",{type:"search",placeholder:"Номер, сторона, судебный вывод…","aria-label":"Поиск"}));
+const courts=[...new Set(D.cases.map(c=>c.court).filter(Boolean))].sort();
+const csv=el("button",{onclick:save},"Скачать CSV");
+app.append(el("section",{class:"card"},pres,el("div",{class:"filters"},q,
+ ctl("role",el("select",{"aria-label":"Роль WB"},opt("","Любая роль WB"),opt("ответчик","WB ответчик"),opt("истец","WB истец"))),
+ ctl("court",el("select",{"aria-label":"Суд"},opt("","Все суды"),...courts.map(c=>opt(c,c)))),
+ ctl("from",el("input",{type:"date","aria-label":"Дело не раньше",title:"Дело не раньше"})),
+ ctl("min",el("input",{type:"number",min:0,placeholder:"Сумма от, ₽","aria-label":"Сумма от",style:"width:130px"})),
+ ctl("sort",el("select",{"aria-label":"Сортировка"},opt("date","Сначала новые"),opt("amount","Сначала крупные"))),csv),
+ el("div",{class:"wrap"},el("table",{},el("thead",{},el("tr",{},...["Результат","Дело","Стороны","Суд"].map(t=>el("th",{},t)),el("th",{class:"r"},"Сумма иска"))),body)),foot));
+if(D.orphans.length)app.append(el("section",{class:"card"},el("h2",{},"Разборы дел, которых нет в базе"),...D.orphans.flatMap(o=>[el("h3",{},o.number),...o.analyses.map(ana)])));
+function base(){const s=S.q.trim().toLowerCase();return D.cases.filter(c=>(!S.role||c.role==S.role)&&(!S.court||c.court==S.court)&&(!S.from||c.date>=S.from)&&(!S.min||(c.amount||0)>=+S.min)&&(!s||JSON.stringify([c.number,c.plaintiffs,c.defendants,c.outcome_text,c.analyses]).toLowerCase().includes(s)))}
+function rows(){const f=PRE.find(p=>p[0]==S.pre)[2];return base().filter(f).sort((a,b)=>S.sort=="amount"?(b.amount||0)-(a.amount||0):b.date.localeCompare(a.date))}
+function tile(v,l){return el("div",{class:"card"},el("div",{class:"num"},v),el("div",{class:"lbl"},l))}
+function ana(a){const list=(h,x)=>x.length?[el("h3",{},h),el("ul",{},...x.map(i=>el("li",{},i)))]:[],p=(h,x)=>x?[el("h3",{},h),el("p",{},x)]:[];
+ return el("div",{class:"det"},el("div",{class:"small"},"ИИ-разбор файла "+a.file+". Перед использованием сверьте с текстом акта."),...p("Результат по этому акту","WB: "+a.wb_result+(a.is_final?", акт вступил в силу":", вступление в силу из акта не видно")),...p("Суть спора ("+a.category+")",a.dispute),...p("Требовали",a.claimed),...p("Присудили",a.awarded),...p("Почему суд так решил",a.why),...list("Что сработало",a.winning_arguments),...list("Что не сработало",a.failed_arguments),...list("Нормы",a.laws),...p("Представители победителя",a.representatives),a.quote?el("blockquote",{},a.quote):null,...p("Практический вывод",a.takeaway))}
+function detail(c){return el("tr",{},el("td",{colspan:5},el("div",{class:"det"},el("p",{},"Исход по данным Чекко: "+(c.outcome_text||"не указан")+". Победитель: "+c.winner+". Достоверность: "+c.confidence.toLowerCase()+"."),el("p",{},(c.active?"Дело ещё рассматривается, результат может измениться.":"Активного рассмотрения нет.")+(c.next_date?" Ближайшее заседание: "+dt(c.next_date)+".":"")),c.analyses.length?null:el("p",{class:"small"},"Чтобы узнать, почему суд так решил: откройте дело в КАД, скачайте PDF решения в папку acts и запустите analyze. ",kad(c.url,"Открыть дело"))),...c.analyses.map(ana)))}
+function draw(){const b=base(),by=r=>b.filter(c=>c.result==r).length,w=by("выиграл"),l=by("проиграл"),p=by("частично"),t=w+l+p,ag=b.filter(against),ap=ag.filter(c=>c.result=="частично").length;
+ tiles.replaceChildren(tile(n(b.length),"дел в выборке"),tile(n(ag.length),"удачных против WB, из них частично "+n(ap)),tile(n(w),"выиграл WB"),tile(t?Math.round(ag.length/t*100)+"%":"нет данных","доля удачных против WB среди "+n(t)+" дел с результатом"),tile(big(ag.reduce((s,c)=>s+(c.amount||0),0)),"заявлено в удачных делах (не присуждено)"));
+ const ks=Object.keys(RES).filter(by);bar.replaceChildren(...ks.map(r=>el("i",{style:`flex:${by(r)};background:${RES[r][1]}`,title:RES[r][0]+": "+by(r)})));leg.replaceChildren(...ks.map(r=>el("span",{},badge(r)," "+n(by(r)))));
+ pres.replaceChildren(...PRE.map(([k,name,f])=>el("button",{"aria-pressed":S.pre==k,onclick:()=>{S.pre=k;S.lim=100;draw()}},name+" "+n(b.filter(f).length))));
+ const R=rows();body.replaceChildren(...R.slice(0,S.lim).flatMap(c=>{const o=S.open.has(c.number),r=el("tr",{},el("td",{},badge(c.result),weak(c)?el("div",{class:"small"},"нужно проверить"):null,c.active&&c.result!="рассматривается"?el("div",{class:"small"},"ещё не завершено"):null),el("td",{class:"nw"},kad(c.url,c.number),el("div",{class:"small"},dt(c.date)),el("button",{class:"more small","aria-expanded":o,onclick:()=>{o?S.open.delete(c.number):S.open.add(c.number);draw()}},o?"Свернуть":c.analyses.length?"Почему так":"Подробнее")),el("td",{},el("div",{},c.plaintiffs.join(", ")||"не указан"),el("div",{class:"small"},"против: "+(c.defendants.join(", ")||"не указан"))),el("td",{},c.court),el("td",{class:"r"},rub(c.amount)));return o?[r,detail(c)]:[r]}));
+ foot.replaceChildren(...[R.length?`Показано ${n(Math.min(S.lim,R.length))} из ${n(R.length)}. `:count?"По этим фильтрам ничего нет. ":"База пуста. Запустите сбор: robot.py run. ",R.length>S.lim?el("button",{onclick:()=>{S.lim+=200;draw()}},"Показать ещё"):null].filter(x=>x!=null))}
+function save(){const q=v=>{v=String(v??"");if(/^[=+\-@\t]/.test(v))v="'"+v;return'"'+v.replace(/"/g,'""')+'"'};const h=["Номер","Дата","Результат","Роль WB","Истцы","Ответчики","Суд","Сумма иска","Исход","Достоверность","Ссылка","Почему","Вывод"];
+ const t=[h,...rows().map(c=>[c.number,dt(c.date),RES[c.result][0],c.role,c.plaintiffs.join("; "),c.defendants.join("; "),c.court,c.amount,c.outcome_text,c.confidence,c.url,c.analyses.map(a=>a.why).join(" | "),c.analyses.map(a=>a.takeaway).join(" | ")])].map(r=>r.map(q).join(";")).join("\r\n");
+ const a=el("a",{href:URL.createObjectURL(new Blob(["﻿"+t],{type:"text/csv"})),download:"sudy-wb-"+D.today+".csv"});a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1e3)}
+draw();
+</script></body></html>

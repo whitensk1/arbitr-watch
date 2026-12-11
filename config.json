@@ -1,0 +1,10 @@
+{
+  "companies": [
+    {"inn": "9714053621", "name": "ООО «РВБ»"},
+    {"inn": "7721546864", "name": "ООО «Вайлдберриз»"}
+  ],
+  "lookback_months": 12,
+  "max_requests_per_run": 90,
+  "max_analyses_per_run": 10,
+  "claude_model": "claude-opus-5-5"
+}
