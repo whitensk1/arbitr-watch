@@ -21,7 +21,10 @@ ROOT = Path(__file__).resolve().parent
 STATE = ROOT / "data" / "bot_state.json"
 MSK = timezone(timedelta(hours=3))
 HELP = ("Статистика арбитражных дел Wildberries.\n\n/stats – итоги за всё время\n"
-        "/day – отчёт за последний день, /day 10.12 – за любой из 60 дней\n/week – за 7 дней\n/top – крупнейшие удачные дела против WB\n/id – ваш номер в Telegram")
+        "/day – отчёт за последний день, /day 10.12 – за любой из 60 дней\n/wins – у кого получилось выиграть у WB за 7 дней\n/week – вся статистика за 7 дней\n/top – крупнейшие удачные дела против WB\n/id – ваш номер в Telegram")
+
+WINS = "🟢 Выиграли за неделю"
+KEYBOARD = {"keyboard": [[{"text": WINS}]], "resize_keyboard": True, "is_persistent": True}
 
 
 class BotError(Exception):
@@ -106,6 +109,28 @@ def case_lines(top):
     return out
 
 
+def wins_text(s):
+    w = s["wins"]
+    out = [f"<b>Выиграли у WB за неделю, {day_ru(w['since'])[:5]}–{day_ru(s['day'])}</b>", ""]
+    if s["day"] < w["tracked"]:
+        return "\n".join(out + [f"Список начнёт заполняться с {day_ru(w['tracked'])}: с этого дня робот записывает новые решения."])
+    out.append(f"Дел: <b>{num(w['count'])}</b>" if w["count"] else "Новых побед пока нет.")
+    day = None
+    for c in w["list"]:
+        if c["day"] != day:
+            day = c["day"]
+            out += ["", f"<b>{day_ru(day)[:5]}</b>"]
+        who = html.escape(", ".join(c["plaintiffs"])[:80])
+        out += case_lines([c]) + ([f"  Истец: {who}"] if who else [])
+    if w["count"] > len(w["list"]):
+        out += ["", f"Показаны {len(w['list'])} из {num(w['count'])}, остальные на сайте."]
+    if w["since"] < w["tracked"]:
+        out += ["", f"Неделя пока неполная: робот записывает решения с {day_ru(w['tracked'])}."]
+    if w["list"]:
+        out += ["", "Нажмите на номер дела. Документы суда лежат там на вкладке «Электронное дело»."]
+    return "\n".join(out)
+
+
 def result_lines(p):
     if not p["decided"]:
         return ["Новых результатов нет."]
@@ -172,11 +197,12 @@ def text_for(s, kind="stats"):
     return "\n".join(lines)
 
 
-def send(chat, text, day=None):
-    extra = {}
-    if os.environ.get("SITE_URL"):
-        extra["reply_markup"] = {"inline_keyboard": [[{"text": "Открыть отчёт за день" if day else "Все дела на сайте",
-                                                        "url": os.environ["SITE_URL"] + ("#" + day if day else "#all")}]]}
+def send(chat, text, day=None, markup=None):
+    """day: дата отчёта или «wins», от неё зависит, куда ведёт кнопка под сообщением."""
+    extra = {"reply_markup": markup} if markup else {}
+    if os.environ.get("SITE_URL") and not markup:
+        title = "Открыть список на сайте" if day == "wins" else "Открыть отчёт за день" if day else "Все дела на сайте"
+        extra["reply_markup"] = {"inline_keyboard": [[{"text": title, "url": os.environ["SITE_URL"] + "#" + (day or "all")}]]}
     api("sendMessage", chat_id=chat, text=text, parse_mode="HTML",
         link_preview_options={"is_disabled": True}, **extra)
 
@@ -196,7 +222,9 @@ def answer(msg):
     words = (msg.get("text") or "").split()
     cmd = words[0].split("@")[0].lower() if words else ""
     admins = os.environ.get("ADMIN_IDS", "").replace(",", " ").split()
-    if cmd in ("/stats", "/week", "/top"):
+    if cmd == "/wins" or msg.get("text") == WINS:
+        send(chat, wins_text(get_stats()), "wins")
+    elif cmd in ("/stats", "/week", "/top"):
         send(chat, text_for(get_stats(), cmd[1:]))
     elif cmd == "/day":
         s = get_stats()
@@ -207,7 +235,8 @@ def answer(msg):
     elif cmd == "/id":
         send(chat, "Ваш номер: " + user)
     elif cmd in ("/start", "/help"):
-        send(chat, HELP)
+        # Кнопка внизу экрана нужна только в личной переписке.
+        send(chat, HELP, markup=KEYBOARD if msg["chat"].get("type") == "private" else None)
 
 
 def poll(wait):
@@ -249,7 +278,7 @@ def main():
             poll(0)
         elif cmd == "show":
             s = get_stats()
-            print("\n\n———\n\n".join([text_for(s, "post"), day_text(s, last_day(s)), text_for(s, "week"), text_for(s, "top")]))
+            print("\n\n———\n\n".join([text_for(s, "post"), day_text(s, last_day(s)), wins_text(s), text_for(s, "week"), text_for(s, "top")]))
         else:
             print(__doc__)
             return 2

@@ -46,8 +46,8 @@ table,tbody,tr,td{display:block;width:100%}thead{display:none}table{background:n
 </style></head><body>
 <div id="demo" class="demo" hidden><div class="in">Демо-данные: все дела, стороны и суммы вымышлены.</div></div>
 <header><div class="in"><h1>Суды Wildberries</h1><p id="upd"></p>
-<nav role="tablist" aria-label="Разделы"><button role="tab" data-v="day">За день</button><button role="tab" data-v="all">Все дела</button><button role="tab" data-v="help">Пояснения</button></nav></div></header>
-<main class="in"><section id="v-day"></section><section id="v-all" hidden></section><section id="v-help" hidden></section></main>
+<nav role="tablist" aria-label="Разделы"><button role="tab" data-v="day">За день</button><button role="tab" data-v="wins">Выиграли за неделю</button><button role="tab" data-v="all">Все дела</button><button role="tab" data-v="help">Пояснения</button></nav></div></header>
+<main class="in"><section id="v-day"></section><section id="v-wins" hidden></section><section id="v-all" hidden></section><section id="v-help" hidden></section></main>
 <script>
 const D=/*DATA*/null;
 // Цвет отвечает на один вопрос: удалось ли выиграть у Wildberries.
@@ -98,6 +98,17 @@ function drawDay(){const v=get(day),late=day>base,done=[...v.done].map(([k,c])=>
   ...(late?[el("h3",{},"Суд вынес решение"),done.length?table(done,drawDay):el("p",{class:"empty"},"Новых решений в этот день не появилось.")]:[]),
   el("h3",{},"Новые дела"),fresh.length?table(fresh,drawDay):el("p",{class:"empty"},"Новых дел в этот день нет.")].filter(Boolean));
  const on=$("v-day").querySelector(".days [aria-pressed=true]"),s=$("v-day").querySelector(".days");if(on)s.scrollLeft=on.offsetLeft-s.clientWidth/2}
+/* ---------- выиграли за неделю ---------- */
+function drawWins(){const ds=Array.from({length:7},(_,i)=>shift(D.today,-i)).filter(d=>d>base),seen=new Set(),from=shift(base,1);
+ const groups=ds.map(d=>[d,[...get(d).done].filter(([k])=>!seen.has(k)&&seen.add(k)).map(([k,c])=>({...byNum.get(k),cat:c})).filter(c=>[c.cat,byNum.get(c.number).cat].every(k=>k=="win"||k=="part")).sort((a,b)=>(b.amount||0)-(a.amount||0))]).filter(g=>g[1].length);
+ const won=groups.flatMap(g=>g[1]),box=(k,x,t)=>el("div",{class:k},el("strong",{},x),t);
+ $("v-wins").replaceChildren(...[el("h2",{},"Выиграли у Wildberries за неделю"),el("p",{class:"lead"},"С "+dt(shift(D.today,-6))+" по "+dt(D.today)+". Дата показывает, когда робот увидел решение: оно попадает в данные через 1–3 дня."),
+  !ds.length?el("p",{class:"note"},"Список начнёт заполняться с "+dt(from)+": с этого дня робот записывает новые решения. Пока можно посмотреть ",el("button",{class:"link",onclick:()=>{S.cat="win";location.hash="all"}},"все победы за "+D.coverage.months+" месяцев"),"."):
+  ds.length<7?el("p",{class:"note"},"Неделя пока неполная: робот записывает решения с "+dt(from)+"."):null,
+  won.length?el("div",{class:"sum",style:"margin-top:18px"},box("win",n(won.filter(c=>c.cat=="win").length),TOTAL.win),box("part",n(won.filter(c=>c.cat=="part").length),TOTAL.part)):null,
+  won.length?el("p",{class:"lead",style:"margin-top:14px"},"Чтобы прочитать документы, нажмите на номер дела. В картотеке откройте вкладку «Электронное дело»: там решения и определения суда."):null,
+  ...groups.flatMap(([d,list])=>[el("h3",{},long(d).replace(/^[^,]+, /,"").replace(/ г\.$/,"")),table(list,drawWins)]),
+  ds.length&&!won.length?el("p",{class:"empty",style:"margin-top:18px"},"Новых побед за это время нет."):null].filter(Boolean))}
 /* ---------- все дела ---------- */
 const S={cat:"all",q:"",role:"",court:"",from:"",min:"",ana:"",sort:"date",lim:50};
 const opt=(v,t)=>el("option",{value:v},t),sum=el("div",{class:"sum"}),res=el("div"),share=el("p",{class:"lead"});
@@ -127,9 +138,9 @@ $("v-help").append(el("h2",{},"Что означают цвета"),el("dl",{},k
  el("h3",{},"Чего в данных нет"),el("p",{class:"lead"},"Сумма в таблице показывает, сколько требовали, а не сколько присудили. Победителя определяет автоматика Чекко, поэтому важные дела проверяйте по ссылке в картотеке."),
  ...(D.orphans.length?[el("h2",{},"Разборы дел, которых нет в таблице"),...D.orphans.flatMap(o=>[el("h3",{},o.number),el("div",{class:"det"},o.analyses.flatMap(ana))])]:[]));
 /* ---------- разделы ---------- */
-function show(v){document.querySelectorAll("nav button").forEach(b=>b.setAttribute("aria-selected",String(b.dataset.v==v)));for(const s of["day","all","help"])$("v-"+s).hidden=s!=v;if(v=="day")drawDay();if(v=="all")drawAll()}
+function show(v){document.querySelectorAll("nav button").forEach(b=>b.setAttribute("aria-selected",String(b.dataset.v==v)));for(const s of["day","wins","all","help"])$("v-"+s).hidden=s!=v;if(v=="day")drawDay();if(v=="wins")drawWins();if(v=="all")drawAll()}
 function go(d){location.hash=d}
-function route(){const h=location.hash.slice(1);if(/^\d{4}-\d\d-\d\d$/.test(h)&&!isNaN(new Date(h))){day=h>D.today?D.today:h<minDay?minDay:h;show("day")}else show(["all","help"].includes(h)?h:"day")}
+function route(){const h=location.hash.slice(1);if(/^\d{4}-\d\d-\d\d$/.test(h)&&!isNaN(new Date(h))){day=h>D.today?D.today:h<minDay?minDay:h;show("day")}else show(["wins","all","help"].includes(h)?h:"day")}
 document.querySelectorAll("nav button").forEach(b=>b.addEventListener("click",()=>{location.hash=b.dataset.v=="day"?day:b.dataset.v}));
 $("demo").hidden=!D.demo;$("upd").textContent="Обновлено "+D.built+(D.demo||D.coverage.done>=D.coverage.total?"":". База ещё собирается, цифры изменятся");
 addEventListener("hashchange",route);route();

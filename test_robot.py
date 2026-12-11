@@ -103,15 +103,23 @@ class Summary(unittest.TestCase):
                 self.assertEqual(s["days"]["2026-12-11"]["new"], 0)
                 self.assertEqual(s["days"]["2026-12-01"]["new"], 2)
                 self.assertIsNone(s["days"]["2026-12-01"]["decided"])
+                self.assertIn("начнёт заполняться с 12.12.2026", bot.wins_text(s))
         t = s["days"]["2026-12-12"]
         self.assertEqual((s["first_run"], t["new"], t["decided"], t["against"], t["wb"]), (False, 1, 2, 1, 1))
         self.assertEqual([c["number"] for c in t["top"]], ["А40-1/2026"])
+        w = s["wins"]
+        self.assertEqual((w["since"], w["tracked"], w["count"]), ("2026-12-06", "2026-12-12", 1))
+        self.assertEqual([(c["number"], c["day"]) for c in w["list"]], [("А40-1/2026", "2026-12-12")])
+        text = bot.wins_text(s)
+        self.assertIn("А40-1/2026", text)
+        self.assertNotIn("А40-2/2026", text)
 
 
 class Bot(unittest.TestCase):
     STATS = {"day": "2026-12-12", "first_run": False, "months": 12,
              "days": {"2026-12-12": {"new": 0, "decided": 1, "against": 1, "wb": 0, "top_new": [], "top": [
                  {"number": "А40-1/2026", "url": "https://kad.arbitr.ru/Card/1", "amount": 1500000, "court": "АС <Москвы>", "result": "проиграл"}]}},
+             "wins": {"since": "2026-12-06", "tracked": "2026-12-12", "count": 0, "list": []},
              "week": {"new": 0, "decided": 0, "against": 0, "wb": 0, "top": [], "top_new": []},
              "total": {"cases": 10, "decided": 4, "against": 3, "wb": 1, "pending": 5, "top": []}}
 
@@ -143,6 +151,16 @@ class Bot(unittest.TestCase):
         self.assertTrue(self.sent[0]["reply_markup"]["inline_keyboard"][0][0]["url"].endswith("#2026-12-12"))
         bot.answer({"chat": {"id": 5}, "from": {"id": 8}, "text": "/day 01.01.2020"})
         self.assertIn("Отчёта нет", self.sent[1]["text"])
+
+    def test_wins_button(self):
+        bot.answer({"chat": {"id": 5, "type": "private"}, "from": {"id": 8}, "text": "/start"})
+        button = self.sent[0]["reply_markup"]["keyboard"][0][0]["text"]
+        bot.answer({"chat": {"id": -5, "type": "group"}, "from": {"id": 8}, "text": "/start"})
+        self.assertNotIn("keyboard", self.sent[1]["reply_markup"])
+        for text in (button, "/wins"):
+            bot.answer({"chat": {"id": 5}, "from": {"id": 8}, "text": text})
+            self.assertIn("Новых побед пока нет", self.sent[-1]["text"])
+            self.assertTrue(self.sent[-1]["reply_markup"]["inline_keyboard"][0][0]["url"].endswith("#wins"))
 
     def test_only_admin_can_post(self):
         bot.answer({"chat": {"id": 5}, "from": {"id": 8}, "text": "/post"})

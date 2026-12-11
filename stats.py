@@ -1,4 +1,5 @@
 """Короткая сводка stats.json: её читает Telegram-бот."""
+import json
 from datetime import date, timedelta
 
 DECIDED = ("проиграл", "частично", "выиграл")
@@ -33,6 +34,19 @@ def period(db, since, until):
             "top": top(won), "top_new": top(fresh.values())}
 
 
+def wins(db, first, until, limit=20):
+    """Победы над WB за 7 дней: дела, где робот впервые увидел такой результат."""
+    since = (date.fromisoformat(until) - timedelta(days=6)).isoformat()
+    last = {r["number"]: r for r in db.execute(
+        "SELECT e.day, e.kind, e.new, c.* FROM events e JOIN cases c ON c.number=e.number "
+        "WHERE e.day BETWEEN ? AND ? AND e.day>? AND e.kind IN ('new','result') ORDER BY e.id", (since, until, first))}
+    won = sorted((r for r in last.values() if against(r["new"], r["role"])),
+                 key=lambda r: (r["day"], r["amount"] or 0), reverse=True)
+    return {"since": since, "tracked": (date.fromisoformat(first) + timedelta(days=1)).isoformat(), "count": len(won),
+            "list": [{**brief(r), "result": r["new"], "day": r["day"], "plaintiffs": json.loads(r["plaintiffs"])[:2]}
+                     for r in won[:limit]]}
+
+
 def days(db, first, last, count=60):
     """Отчёт за каждый из последних дней: {'2026-12-10': {...}}."""
     out, d = {}, date.fromisoformat(last)
@@ -58,6 +72,6 @@ def build(db, cfg):
     since = (date.fromisoformat(day) - timedelta(days=6)).isoformat()
     return {
         "day": day, "first_run": first == day, "months": cfg["lookback_months"],
-        "week": period(db, since, day), "days": days(db, first, day),
+        "week": period(db, since, day), "days": days(db, first, day), "wins": wins(db, first, day),
         "total": {"cases": len(cases), "decided": decided, "against": len(won), "wb": decided - len(won),
                   "pending": sum(c["result"] == "рассматривается" for c in cases), "top": top(won, 10)}}
