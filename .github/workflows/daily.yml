@@ -32,6 +32,11 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.13"
+      - name: Проверить связь (без ключей и расхода запросов)
+        run: |
+          for u in https://api.checko.ru/v2/legal-cases https://api.telegram.org/; do
+            echo "$u $(curl -sS -m 20 -o /dev/null -w '%{http_code}' "$u" || true)"
+          done
       - name: Достать базу
         run: |
           git fetch --depth 1 origin state
