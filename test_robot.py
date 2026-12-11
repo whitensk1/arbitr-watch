@@ -100,17 +100,19 @@ class Summary(unittest.TestCase):
             s = stats.build(db, CFG)
             if day == 11:
                 self.assertTrue(s["first_run"])
-                self.assertEqual(s["today"]["new"], 0)
-        t = s["today"]
+                self.assertEqual(s["days"]["2026-12-11"]["new"], 0)
+                self.assertEqual(s["days"]["2026-12-01"]["new"], 2)
+                self.assertIsNone(s["days"]["2026-12-01"]["decided"])
+        t = s["days"]["2026-12-12"]
         self.assertEqual((s["first_run"], t["new"], t["decided"], t["against"], t["wb"]), (False, 1, 2, 1, 1))
         self.assertEqual([c["number"] for c in t["top"]], ["А40-1/2026"])
 
 
 class Bot(unittest.TestCase):
     STATS = {"day": "2026-12-12", "first_run": False, "months": 12,
-             "today": {"new": 1, "decided": 1, "against": 1, "wb": 0, "top": [
-                 {"number": "А40-1/2026", "url": "https://kad.arbitr.ru/Card/1", "amount": 1500000, "court": "АС <Москвы>", "result": "проиграл"}]},
-             "week": {"new": 0, "decided": 0, "against": 0, "wb": 0, "top": []},
+             "days": {"2026-12-12": {"new": 0, "decided": 1, "against": 1, "wb": 0, "top_new": [], "top": [
+                 {"number": "А40-1/2026", "url": "https://kad.arbitr.ru/Card/1", "amount": 1500000, "court": "АС <Москвы>", "result": "проиграл"}]}},
+             "week": {"new": 0, "decided": 0, "against": 0, "wb": 0, "top": [], "top_new": []},
              "total": {"cases": 10, "decided": 4, "against": 3, "wb": 1, "pending": 5, "top": []}}
 
     def setUp(self):
@@ -130,6 +132,17 @@ class Bot(unittest.TestCase):
         self.assertEqual([m["chat_id"] for m in self.sent], ["@c"])
         self.assertIn("АС &lt;Москвы&gt;", self.sent[0]["text"])
         self.assertIn("(75%)", self.sent[0]["text"])
+
+    def test_day_command(self):
+        for text, want in [("/day", "2026-12-12"), ("/day 12.12", "2026-12-12"), ("/day 13.12", "2025-12-13"),
+                           ("/day 10.12.2026", "2026-12-10"), ("/day завтра", None), ("/day 31.02", None)]:
+            arg = text.split()[1] if " " in text else ""
+            self.assertEqual(bot.parse_day(arg, self.STATS), want, text)
+        bot.answer({"chat": {"id": 5}, "from": {"id": 8}, "text": "/day 12.12"})
+        self.assertIn("за 12.12.2026", self.sent[0]["text"])
+        self.assertTrue(self.sent[0]["reply_markup"]["inline_keyboard"][0][0]["url"].endswith("#2026-12-12"))
+        bot.answer({"chat": {"id": 5}, "from": {"id": 8}, "text": "/day 01.01.2020"})
+        self.assertIn("Отчёта нет", self.sent[1]["text"])
 
     def test_only_admin_can_post(self):
         bot.answer({"chat": {"id": 5}, "from": {"id": 8}, "text": "/post"})

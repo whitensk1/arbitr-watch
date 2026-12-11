@@ -2,74 +2,135 @@
 <html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow"><title>Суды Wildberries</title>
 <style>
-:root{--page:#f9f9f9;--card:#fff;--ink:#191919;--ink2:#666;--line:#e7e7e7;--accent:#2370cd;--good:#0aac23;--warn:#fbb315;--bad:#dc3c3d;--wait:#84b9f3;--none:#c2c2c2;color-scheme:light}
-@media(prefers-color-scheme:dark){:root{--page:#0b0b0b;--card:#191919;--ink:#efefef;--ink2:#9c9c9c;--line:#303030;--accent:#6aabf1;--wait:#1b64be;--none:#474747;color-scheme:dark}}
-*{box-sizing:border-box}body{margin:0;background:var(--page);color:var(--ink);font:15px/1.45 system-ui,sans-serif}
-main{max-width:1180px;margin:auto;padding:24px 16px 60px}h1{font-size:26px;margin:0}h2{font-size:17px;margin:0 0 10px}
-.sub{color:var(--ink2);margin:4px 0 18px}.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:14px}
-.demo{background:var(--warn);color:#0b0b0b;font-weight:600;border-radius:10px;padding:12px 16px;margin-bottom:14px}
-.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:12px;margin-bottom:14px}.tiles .card{margin:0}
-.num{font-size:28px;font-weight:650;font-variant-numeric:tabular-nums}.lbl{color:var(--ink2);font-size:13px}
-.bar{display:flex;gap:2px;height:18px;margin-bottom:10px}.bar i{display:block;min-width:3px;border-radius:3px}
-.legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px}.dot{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}
-.filters{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}input,select,button{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:7px 10px;max-width:100%}
-input[type=search]{flex:1 1 220px}button{cursor:pointer}button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--card)}
-:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.wrap{overflow-x:auto}table{border-collapse:collapse;width:100%;min-width:820px}th,td{text-align:left;padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:top}
-th{font-size:13px;color:var(--ink2);font-weight:500}td.r,th.r{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}.nw{white-space:nowrap}
-a{color:var(--accent)}.small{font-size:13px;color:var(--ink2)}.more{background:none;border:0;padding:0;color:var(--accent);text-align:left}
-.det{background:var(--page);padding:14px;border-radius:8px}.det h3{font-size:14px;margin:12px 0 3px}.det p,.det ul{margin:0 0 6px}.det ul{padding-left:20px}blockquote{margin:6px 0;padding-left:12px;border-left:3px solid var(--line)}
-.ev{margin:0;padding:0;list-style:none;max-height:260px;overflow:auto}.ev li{padding:5px 0;border-bottom:1px solid var(--line)}
-</style></head><body><main id="app"></main>
+:root{color-scheme:light;--navy:#1d3557;--navy2:#2c4a73;--page:#e8edf3;--paper:#fff;--ink:#17212e;--ink2:#566375;--line:#d7dee7;--head:#dfe7f0;
+--win:#15803d;--winbg:#dcf3e3;--part:#8a5a00;--partbg:#fdeec4;--lose:#b42525;--losebg:#fbe0de;--wait:#25589c;--waitbg:#dce8f8;--none:#566375;--nonebg:#e6eaef;
+--sans:"PT Sans","Segoe UI",system-ui,sans-serif;--serif:"PT Serif",Georgia,serif}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--page);color:var(--ink);font:16px/1.45 var(--sans)}
+.in{max-width:1160px;margin:auto;padding-left:20px;padding-right:20px}
+header{background:var(--navy);color:#fff}header .in{padding-top:22px}
+h1{font:700 30px/1.15 var(--serif);margin:0}header p{margin:6px 0 18px;color:#c8d5e6}
+nav{display:flex;gap:4px;overflow-x:auto}nav button{font:700 17px var(--sans);color:#d5dfec;background:transparent;border:0;border-radius:8px 8px 0 0;padding:12px 20px;cursor:pointer;white-space:nowrap}
+nav button:hover{background:var(--navy2)}nav button[aria-selected=true]{background:var(--page);color:var(--navy)}
+main.in{padding-top:28px;padding-bottom:70px}h2{font:700 25px/1.2 var(--serif);margin:0}h3{font-size:19px;margin:30px 0 10px}
+#v-help h2+*{margin-top:12px}#v-help p+h2,#v-help dl+h2{margin-top:34px}.lead{margin:6px 0 0;color:var(--ink2);max-width:70ch}
+:focus-visible{outline:3px solid #e09b1a;outline-offset:2px}
+input,select,.btn{font:inherit;color:inherit;background:var(--paper);border:1px solid #b9c4d1;border-radius:6px;padding:8px 10px;max-width:100%}
+.btn{cursor:pointer}.btn:hover{border-color:var(--navy)}.btn:disabled{opacity:.45;cursor:default}
+a,.link{color:#1c5aa6}.link{background:none;border:0;padding:0;font:inherit;text-decoration:underline;cursor:pointer;text-align:left}
+.demo{background:#ffd23f;font-weight:700;padding:10px 0}
+/* календарь */
+.days{display:flex;align-items:flex-end;gap:3px;overflow-x:auto;margin:0 0 20px;padding:4px 4px 2px}
+.days button{flex:1 0 28px;border:0;background:none;padding:0;cursor:pointer;font:13px var(--sans);color:var(--ink2);display:flex;flex-direction:column;justify-content:flex-end;align-items:center}
+.days i{display:block;width:100%;background:#a9bcd3;border-radius:4px 4px 0 0;min-height:2px}.days b{font-weight:400}.days button:hover i{background:var(--navy2)}
+.days span{border-top:1px solid #a9b6c5;width:100%;padding-top:3px;text-align:center}.days [aria-pressed=true]{color:var(--ink);font-weight:700}.days [aria-pressed=true] i{background:var(--navy)}.days [aria-pressed=true] span{background:var(--navy);color:#fff}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.dayhead{justify-content:space-between;margin-bottom:16px;gap:12px}
+/* итоги */
+.sum{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.sum>*{border:0;border-left:6px solid var(--c);background:var(--b);color:var(--ink);padding:12px 14px;text-align:left;font:inherit}
+.sum button{cursor:pointer}.sum button:hover{box-shadow:inset 0 0 0 2px var(--c)}.sum [aria-pressed=true]{background:var(--c);color:#fff}
+.sum strong{display:block;font-size:30px;line-height:1.1;font-variant-numeric:tabular-nums}
+.win{--c:var(--win);--b:var(--winbg)}.part{--c:var(--part);--b:var(--partbg)}.lose{--c:var(--lose);--b:var(--losebg)}.wait{--c:var(--wait);--b:var(--waitbg)}.none{--c:var(--none);--b:var(--nonebg)}.all{--c:var(--navy);--b:#fff}
+.note{background:#fff8e1;border:1px solid #ecd48a;border-radius:6px;padding:10px 14px;margin:14px 0 0;max-width:80ch}
+.filters{margin:24px 0 10px}.filters input[type=search]{flex:1 1 240px}
+/* таблица */
+table{border-collapse:collapse;width:100%;background:var(--paper);box-shadow:0 0 0 1px var(--line)}
+th{background:var(--head);text-align:left;font-size:14px;padding:10px 12px;color:var(--ink)}td{padding:11px 12px;border-top:1px solid var(--line);vertical-align:top}
+tbody tr.c:hover{background:#f5f8fb}.r{text-align:right}td.r,.nw{white-space:nowrap}td.r{font-variant-numeric:tabular-nums}.small{font-size:14px;color:var(--ink2)}
+.chip{display:inline-block;background:var(--b);color:var(--c);font-weight:700;font-size:14px;border-radius:4px;padding:3px 8px;white-space:nowrap}
+.wb{font-weight:700;color:#7b1fa2}.empty{background:var(--paper);border:1px dashed #b9c4d1;padding:18px;margin:0;color:var(--ink2)}.foot{margin:12px 0 0}
+.det{padding:4px 4px 10px;max-width:85ch}.det h4{margin:14px 0 2px;font-size:15px}.det p,.det ul{margin:0 0 6px}.det ul{padding-left:20px}blockquote{margin:10px 0;padding-left:14px;border-left:4px solid var(--line);font-family:var(--serif)}
+dl{display:grid;grid-template-columns:max-content 1fr;gap:12px 18px;margin:14px 0;max-width:80ch}dd{margin:0}
+@media(max-width:760px){.in{padding-left:14px;padding-right:14px}.sum{grid-template-columns:repeat(2,1fr)}.sum strong{font-size:25px}h1{font-size:25px}nav button{padding:11px 13px;font-size:16px}dl{grid-template-columns:1fr;gap:4px}dd{margin-bottom:12px}
+table,tbody,tr,td{display:block;width:100%}thead{display:none}table{background:none;box-shadow:none}tr{background:var(--paper);border:1px solid var(--line);margin-bottom:10px;padding:8px 0}td,td.r{border:0;padding:4px 12px;text-align:left;white-space:normal}td[data-l]::before{content:attr(data-l) ": ";color:var(--ink2);font-size:14px}.days button{flex-basis:32px}}
+</style></head><body>
+<div id="demo" class="demo" hidden><div class="in">Демо-данные: все дела, стороны и суммы вымышлены.</div></div>
+<header><div class="in"><h1>Суды Wildberries</h1><p id="upd"></p>
+<nav role="tablist" aria-label="Разделы"><button role="tab" data-v="day">За день</button><button role="tab" data-v="all">Все дела</button><button role="tab" data-v="help">Пояснения</button></nav></div></header>
+<main class="in"><section id="v-day"></section><section id="v-all" hidden></section><section id="v-help" hidden></section></main>
 <script>
 const D=/*DATA*/null;
-const RES={"проиграл":["WB проиграл","var(--bad)","✕"],"частично":["Частично","var(--warn)","◐"],"выиграл":["WB выиграл","var(--good)","✓"],"рассматривается":["Рассматривается","var(--wait)","…"],"без победителя":["Без победителя","var(--none)","–"],"вне подсчёта":["Вне подсчёта","var(--none)","·"]};
-const against=c=>c.result=="проиграл"||(c.result=="частично"&&c.role=="ответчик");
-const PRE=[["all","Все дела",()=>true],["against","Удачные против WB",against],["wb","WB выиграл",c=>c.result=="выиграл"],["wait","Рассматриваются",c=>c.result=="рассматривается"],["todo","Нужен разбор",c=>against(c)&&!c.analyses.length],["done","С разбором",c=>c.analyses.length>0]];
-const app=document.getElementById("app");
+// Цвет отвечает на один вопрос: удалось ли выиграть у Wildberries.
+const CAT={win:"Выиграли у WB",part:"Выиграли частично",lose:"Выиграл WB",wait:"Ещё идёт",none:"Без победителя"};
+const TOTAL={all:"Всего дел",win:"Выиграли у WB",part:"Выиграли частично",lose:"Выиграл WB",wait:"Ещё идут",none:"Без победителя"};
+const cat=(r,role)=>r=="проиграл"?"win":r=="частично"?(role=="ответчик"?"part":"lose"):r=="выиграл"?"lose":r=="рассматривается"?"wait":"none";
+const $=id=>document.getElementById(id);
 // Весь текст вставляется через textContent, поэтому данные не могут стать разметкой.
-function el(t,p={},...k){const e=document.createElement(t);for(const[a,v]of Object.entries(p)){if(a.startsWith("on"))e.addEventListener(a.slice(2),v);else if(a=="class")e.className=v;else if(a=="style")e.style.cssText=v;else e.setAttribute(a,v)}e.append(...k.filter(x=>x!=null));return e}
-const n=x=>x.toLocaleString("ru-RU"),rub=x=>x==null?"не указана":n(Math.round(x))+" ₽",dt=s=>s?s.slice(0,10).split("-").reverse().join("."):"";
-const big=x=>x>=1e9?n(+(x/1e9).toFixed(1))+" млрд ₽":x>=1e6?n(+(x/1e6).toFixed(1))+" млн ₽":rub(x);
-const weak=c=>["Низкая","Не определена"].includes(c.confidence)&&["выиграл","проиграл","частично"].includes(c.result);
-const badge=r=>el("span",{class:"nw"},el("span",{class:"dot",style:"background:"+RES[r][1]}),RES[r][2]+" "+RES[r][0]);
+function el(t,p={},...k){const e=document.createElement(t);for(const[a,v]of Object.entries(p)){if(v==null||v===false)continue;if(a.startsWith("on"))e.addEventListener(a.slice(2),v);else if(a=="class")e.className=v;else e.setAttribute(a,v)}e.append(...k.flat().filter(x=>x!=null&&x!==false));return e}
+const n=x=>x.toLocaleString("ru-RU"),rub=x=>!x?"не указана":n(Math.round(x))+" ₽",dt=s=>s?s.slice(0,10).split("-").reverse().join("."):"";
+const pl=(x,a,b,c)=>n(x)+" "+(x%10==1&&x%100!=11?a:x%10>=2&&x%10<=4&&(x%100<10||x%100>=20)?b:c);
+const long=s=>new Date(s+"T12:00").toLocaleDateString("ru-RU",{weekday:"long",day:"numeric",month:"long",year:"numeric"});
+const shift=(s,k)=>{const d=new Date(s+"T12:00Z");d.setUTCDate(d.getUTCDate()+k);return d.toISOString().slice(0,10)};
+const short=s=>s.replace(/общество с ограниченной ответственностью/i,"ООО").replace(/индивидуальный предприниматель/i,"ИП").replace(/(публичное |непубличное )?акционерное общество/i,(m,p)=>/^публ/i.test(p||"")?"ПАО":"АО");
 const kad=(u,t)=>/^https:\/\/kad\.arbitr\.ru\//.test(u)?el("a",{href:u,target:"_blank",rel:"noopener noreferrer"},t):el("span",{},t);
-const S={pre:"all",q:"",role:"",court:"",from:"",min:"",sort:"date",lim:100,open:new Set()};
-const opt=(v,t)=>el("option",{value:v},t);
-function ctl(key,node){node.addEventListener("input",()=>{S[key]=node.value;S.lim=100;draw()});return node}
-const count=D.cases.length,today=D.events.filter(e=>e.day==D.today);
-if(D.demo)app.append(el("div",{class:"demo"},"ДЕМО-ДАННЫЕ. Все дела, стороны и суммы ниже вымышлены и нужны только для показа интерфейса."));
-app.append(el("h1",{},"Суды Wildberries"),el("p",{class:"sub"},`Отчёт собран ${D.built}. `+(D.demo?"":`Глубина: ${D.coverage.months} мес., проверено ${D.coverage.done} из ${D.coverage.total} порций данных.`+(D.coverage.done<D.coverage.total?" База ещё неполная, цифры изменятся.":""))));
-const tiles=el("div",{class:"tiles"}),bar=el("div",{class:"bar"}),leg=el("div",{class:"legend"}),body=el("tbody"),foot=el("p",{class:"small"}),pres=el("div",{class:"filters"});
-app.append(tiles,el("section",{class:"card"},el("h2",{},"Чем закончились дела"),bar,leg));
-const NAMES={new:"новое дело",result:"изменился результат",outcome_text:"изменился исход",active:"изменился статус",next_date:"дата заседания"};
-const evText=e=>{const v=x=>e.kind=="next_date"?dt(x)||"нет":e.kind=="active"?(x=="1"?"рассматривается":"не активно"):RES[x]?RES[x][0]:x||"нет";return e.kind=="new"?"новое дело, "+v(e.new):NAMES[e.kind]+": "+v(e.old)+" → "+v(e.new)};
-app.append(el("section",{class:"card"},el("h2",{},"Изменения за 7 дней: "+n(D.events.length)+", сегодня: "+n(today.length)),D.events.length?el("ul",{class:"ev"},...D.events.slice(0,300).map(e=>el("li",{},el("span",{class:"small"},dt(e.day)+"  "),el("button",{class:"more",onclick:()=>{q.value=S.q=e.number;S.pre="all";draw();q.scrollIntoView({block:"center"})}},e.number)," "+evText(e)))):el("p",{class:"small"},"Изменений нет.")));
-const q=ctl("q",el("input",{type:"search",placeholder:"Номер, сторона, судебный вывод…","aria-label":"Поиск"}));
+D.cases.forEach(c=>{c.cat=cat(c.result,c.role)});
+const byNum=new Map(D.cases.map(c=>[c.number,c]));
+const open=new Set();
+function parties(list,isWb){return list.length?[list.slice(0,3).map(short).join(", ")+(list.length>3?" и ещё "+(list.length-3):"")].map(t=>el("span",{class:isWb?"wb":null},t)):"не указан"}
+function ana(a){const list=(h,x)=>x.length?[el("h4",{},h),el("ul",{},x.map(i=>el("li",{},i)))]:[],p=(h,x)=>x?[el("h4",{},h),el("p",{},x)]:[];
+ return [...p("Почему суд так решил",a.why),...list("Что сработало",a.winning_arguments),...list("Что не сработало",a.failed_arguments),...p("Суть спора ("+a.category+")",a.dispute),...p("Требовали",a.claimed),...p("Присудили",a.awarded),...list("Нормы",a.laws),...p("Представители победителя",a.representatives),a.quote?el("blockquote",{},a.quote):null,...p("Практический вывод",a.takeaway),el("p",{class:"small"},"ИИ-разбор файла "+a.file+". По этому акту WB: "+a.wb_result+(a.is_final?", акт вступил в силу":"")+". Перед использованием сверьте с текстом акта.")]}
+function detail(c){return el("tr",{},el("td",{colspan:6},el("div",{class:"det"},el("p",{},"Исход: "+(c.outcome_text||"не указан")+". Достоверность: "+c.confidence.toLowerCase()+"."),el("p",{},c.active&&c.cat!="wait"?"Дело ещё не завершено, результат может измениться.":null,c.next_date?" Ближайшее заседание: "+dt(c.next_date)+".":null),c.analyses.length?c.analyses.flatMap(ana):el("p",{class:"small"},"Причин решения здесь пока нет: нужен разбор текста решения из картотеки."))))}
+function table(list,redraw){return el("table",{},el("thead",{},el("tr",{},["Результат","Дело","Истец","Ответчик","Суд"].map(t=>el("th",{},t)),el("th",{class:"r"},"Сумма иска"))),
+ el("tbody",{},list.flatMap(c=>{const o=open.has(c.number),both=c.role=="внутригрупповой",r=el("tr",{class:"c"},
+  el("td",{},el("span",{class:"chip "+c.cat},CAT[c.cat]),["win","part","lose"].includes(c.cat)&&c.active?el("div",{class:"small"},"дело не завершено"):null,["win","part","lose"].includes(c.cat)&&["Низкая","Не определена"].includes(c.confidence)?el("div",{class:"small"},"нужно проверить"):null),
+  el("td",{"data-l":"Дело"},el("span",{class:"nw"},kad(c.url,c.number)),el("div",{class:"small"},"подано "+dt(c.date)),el("button",{class:"link small","aria-expanded":String(o),onclick:()=>{o?open.delete(c.number):open.add(c.number);redraw()}},o?"Скрыть":c.analyses.length?"Почему так решил суд":"Подробнее")),
+  el("td",{"data-l":"Истец"},parties(c.plaintiffs,c.role=="истец"||both)),el("td",{"data-l":"Ответчик"},parties(c.defendants,c.role=="ответчик"||both)),el("td",{"data-l":"Суд"},c.court),el("td",{class:"r","data-l":"Сумма иска"},rub(c.amount)));return o?[r,detail(c)]:[r]})))}
+/* ---------- за день ---------- */
+const base=D.baseline||D.today,byDay=new Map();
+const slot=d=>{if(!byDay.has(d))byDay.set(d,{fresh:new Map(),done:new Map()});return byDay.get(d)};
+D.cases.forEach(c=>{if(c.first_seen<=base&&c.date<=base)slot(c.date).fresh.set(c.number,c)});
+D.events.forEach(e=>{if(e.day<=base)return;const c=byNum.get(e.number);if(!c)return;if(e.kind=="new")slot(e.day).fresh.set(e.number,c);if(["проиграл","частично","выиграл"].includes(e.new))slot(e.day).done.set(e.number,cat(e.new,c.role));else if(e.kind=="result")slot(e.day).done.delete(e.number)});
+const minDay=D.cases.reduce((m,c)=>c.date&&c.date<m?c.date:m,D.today),lastDay=[...byDay].filter(([d,v])=>v.fresh.size||v.done.size).map(x=>x[0]).sort().pop()||D.today;
+let day=lastDay;
+const get=d=>byDay.get(d)||{fresh:new Map(),done:new Map()};
+function strip(){let end=shift(day,10);if(end>D.today)end=D.today;const ds=Array.from({length:30},(_,i)=>shift(end,i-29)),max=Math.max(1,...ds.map(d=>get(d).fresh.size));
+ return el("div",{class:"days",role:"group","aria-label":"Новые дела по дням, выберите день"},ds.map(d=>{const k=get(d).fresh.size,i=el("i");i.style.height=Math.round(k/max*70)+"px";return el("button",{"aria-pressed":String(d==day),"aria-label":long(d)+": "+pl(k,"новое дело","новых дела","новых дел"),title:long(d)+": "+pl(k,"новое дело","новых дела","новых дел"),onclick:()=>go(d)},el("b",{},k||""),i,el("span",{},String(+d.slice(8))))}))}
+function drawDay(){const v=get(day),late=day>base,done=[...v.done].map(([k,c])=>({...byNum.get(k),cat:c})).sort((a,b)=>(b.amount||0)-(a.amount||0)),fresh=[...v.fresh.values()].sort((a,b)=>(b.amount||0)-(a.amount||0)),cnt=k=>done.filter(c=>c.cat==k).length;
+ const pick=el("input",{type:"date",value:day,min:minDay,max:D.today,"aria-label":"Выбрать день",onchange:e=>{if(e.target.value)go(e.target.value)}});
+ const box=(k,x,t)=>el("div",{class:k},el("strong",{},x),t);
+ $("v-day").replaceChildren(...[
+  el("div",{class:"row dayhead"},el("div",{},el("h2",{},"Отчёт за "+long(day).replace(/^[^,]+, /,"").replace(/ г\.$/,"")),el("p",{class:"lead"},long(day).split(",")[0].replace(/^./,x=>x.toUpperCase()))),
+   el("div",{class:"row"},el("button",{class:"btn",disabled:day<=minDay,onclick:()=>go(shift(day,-1))},"Предыдущий день"),pick,el("button",{class:"btn",disabled:day>=D.today,onclick:()=>go(shift(day,1))},"Следующий день"),el("button",{class:"btn",disabled:day==D.today,onclick:()=>go(D.today)},"Сегодня"))),
+  el("p",{class:"small"},"Сколько новых дел появлялось по дням. Нажмите на столбик, чтобы открыть день."),strip(),
+  v.fresh.size||v.done.size?el("div",{class:"sum"},box("all",n(v.fresh.size),"Новых дел"),...(late?["win","part","lose"]:["win","part","lose","wait","none"]).map(k=>box(k,n(late?cnt(k):fresh.filter(c=>c.cat==k).length),TOTAL[k]))):null,
+  day>=shift(D.today,-2)&&!v.fresh.size&&!v.done.size?el("p",{class:"note"},"За этот день данных пока нет. Дела из судов приходят с задержкой 1–3 дня, загляните позже. Последний день с данными: ",el("button",{class:"link",onclick:()=>go(lastDay)},dt(lastDay)),"."):null,
+  !late&&v.fresh.size?el("p",{class:"note"},"Здесь дела, поданные в этот день, и чем они закончились к сегодняшнему дню. Решения по дням робот записывает с "+dt(shift(base,1))+"."):null,
+  ...(late?[el("h3",{},"Суд вынес решение"),done.length?table(done,drawDay):el("p",{class:"empty"},"Новых решений в этот день не появилось.")]:[]),
+  el("h3",{},"Новые дела"),fresh.length?table(fresh,drawDay):el("p",{class:"empty"},"Новых дел в этот день нет.")].filter(Boolean));
+ const on=$("v-day").querySelector(".days [aria-pressed=true]"),s=$("v-day").querySelector(".days");if(on)s.scrollLeft=on.offsetLeft-s.clientWidth/2}
+/* ---------- все дела ---------- */
+const S={cat:"all",q:"",role:"",court:"",from:"",min:"",ana:"",sort:"date",lim:50};
+const opt=(v,t)=>el("option",{value:v},t),sum=el("div",{class:"sum"}),res=el("div"),share=el("p",{class:"lead"});
+function ctl(key,node){node.addEventListener("input",()=>{S[key]=node.value;S.lim=50;drawAll()});return node}
 const courts=[...new Set(D.cases.map(c=>c.court).filter(Boolean))].sort();
-const csv=el("button",{onclick:save},"Скачать CSV");
-app.append(el("section",{class:"card"},pres,el("div",{class:"filters"},q,
- ctl("role",el("select",{"aria-label":"Роль WB"},opt("","Любая роль WB"),opt("ответчик","WB ответчик"),opt("истец","WB истец"))),
- ctl("court",el("select",{"aria-label":"Суд"},opt("","Все суды"),...courts.map(c=>opt(c,c)))),
- ctl("from",el("input",{type:"date","aria-label":"Дело не раньше",title:"Дело не раньше"})),
- ctl("min",el("input",{type:"number",min:0,placeholder:"Сумма от, ₽","aria-label":"Сумма от",style:"width:130px"})),
- ctl("sort",el("select",{"aria-label":"Сортировка"},opt("date","Сначала новые"),opt("amount","Сначала крупные"))),csv),
- el("div",{class:"wrap"},el("table",{},el("thead",{},el("tr",{},...["Результат","Дело","Стороны","Суд"].map(t=>el("th",{},t)),el("th",{class:"r"},"Сумма иска"))),body)),foot));
-if(D.orphans.length)app.append(el("section",{class:"card"},el("h2",{},"Разборы дел, которых нет в базе"),...D.orphans.flatMap(o=>[el("h3",{},o.number),...o.analyses.map(ana)])));
-function base(){const s=S.q.trim().toLowerCase();return D.cases.filter(c=>(!S.role||c.role==S.role)&&(!S.court||c.court==S.court)&&(!S.from||c.date>=S.from)&&(!S.min||(c.amount||0)>=+S.min)&&(!s||JSON.stringify([c.number,c.plaintiffs,c.defendants,c.outcome_text,c.analyses]).toLowerCase().includes(s)))}
-function rows(){const f=PRE.find(p=>p[0]==S.pre)[2];return base().filter(f).sort((a,b)=>S.sort=="amount"?(b.amount||0)-(a.amount||0):b.date.localeCompare(a.date))}
-function tile(v,l){return el("div",{class:"card"},el("div",{class:"num"},v),el("div",{class:"lbl"},l))}
-function ana(a){const list=(h,x)=>x.length?[el("h3",{},h),el("ul",{},...x.map(i=>el("li",{},i)))]:[],p=(h,x)=>x?[el("h3",{},h),el("p",{},x)]:[];
- return el("div",{class:"det"},el("div",{class:"small"},"ИИ-разбор файла "+a.file+". Перед использованием сверьте с текстом акта."),...p("Результат по этому акту","WB: "+a.wb_result+(a.is_final?", акт вступил в силу":", вступление в силу из акта не видно")),...p("Суть спора ("+a.category+")",a.dispute),...p("Требовали",a.claimed),...p("Присудили",a.awarded),...p("Почему суд так решил",a.why),...list("Что сработало",a.winning_arguments),...list("Что не сработало",a.failed_arguments),...list("Нормы",a.laws),...p("Представители победителя",a.representatives),a.quote?el("blockquote",{},a.quote):null,...p("Практический вывод",a.takeaway))}
-function detail(c){return el("tr",{},el("td",{colspan:5},el("div",{class:"det"},el("p",{},"Исход по данным Чекко: "+(c.outcome_text||"не указан")+". Победитель: "+c.winner+". Достоверность: "+c.confidence.toLowerCase()+"."),el("p",{},(c.active?"Дело ещё рассматривается, результат может измениться.":"Активного рассмотрения нет.")+(c.next_date?" Ближайшее заседание: "+dt(c.next_date)+".":"")),c.analyses.length?null:el("p",{class:"small"},"Чтобы узнать, почему суд так решил: откройте дело в КАД, скачайте PDF решения в папку acts и запустите analyze. ",kad(c.url,"Открыть дело"))),...c.analyses.map(ana)))}
-function draw(){const b=base(),by=r=>b.filter(c=>c.result==r).length,w=by("выиграл"),l=by("проиграл"),p=by("частично"),t=w+l+p,ag=b.filter(against),ap=ag.filter(c=>c.result=="частично").length;
- tiles.replaceChildren(tile(n(b.length),"дел в выборке"),tile(n(ag.length),"удачных против WB, из них частично "+n(ap)),tile(n(w),"выиграл WB"),tile(t?Math.round(ag.length/t*100)+"%":"нет данных","доля удачных против WB среди "+n(t)+" дел с результатом"),tile(big(ag.reduce((s,c)=>s+(c.amount||0),0)),"заявлено в удачных делах (не присуждено)"));
- const ks=Object.keys(RES).filter(by);bar.replaceChildren(...ks.map(r=>el("i",{style:`flex:${by(r)};background:${RES[r][1]}`,title:RES[r][0]+": "+by(r)})));leg.replaceChildren(...ks.map(r=>el("span",{},badge(r)," "+n(by(r)))));
- pres.replaceChildren(...PRE.map(([k,name,f])=>el("button",{"aria-pressed":S.pre==k,onclick:()=>{S.pre=k;S.lim=100;draw()}},name+" "+n(b.filter(f).length))));
- const R=rows();body.replaceChildren(...R.slice(0,S.lim).flatMap(c=>{const o=S.open.has(c.number),r=el("tr",{},el("td",{},badge(c.result),weak(c)?el("div",{class:"small"},"нужно проверить"):null,c.active&&c.result!="рассматривается"?el("div",{class:"small"},"ещё не завершено"):null),el("td",{class:"nw"},kad(c.url,c.number),el("div",{class:"small"},dt(c.date)),el("button",{class:"more small","aria-expanded":o,onclick:()=>{o?S.open.delete(c.number):S.open.add(c.number);draw()}},o?"Свернуть":c.analyses.length?"Почему так":"Подробнее")),el("td",{},el("div",{},c.plaintiffs.join(", ")||"не указан"),el("div",{class:"small"},"против: "+(c.defendants.join(", ")||"не указан"))),el("td",{},c.court),el("td",{class:"r"},rub(c.amount)));return o?[r,detail(c)]:[r]}));
- foot.replaceChildren(...[R.length?`Показано ${n(Math.min(S.lim,R.length))} из ${n(R.length)}. `:count?"По этим фильтрам ничего нет. ":"База пуста. Запустите сбор: robot.py run. ",R.length>S.lim?el("button",{onclick:()=>{S.lim+=200;draw()}},"Показать ещё"):null].filter(x=>x!=null))}
-function save(){const q=v=>{v=String(v??"");if(/^[=+\-@\t]/.test(v))v="'"+v;return'"'+v.replace(/"/g,'""')+'"'};const h=["Номер","Дата","Результат","Роль WB","Истцы","Ответчики","Суд","Сумма иска","Исход","Достоверность","Ссылка","Почему","Вывод"];
- const t=[h,...rows().map(c=>[c.number,dt(c.date),RES[c.result][0],c.role,c.plaintiffs.join("; "),c.defendants.join("; "),c.court,c.amount,c.outcome_text,c.confidence,c.url,c.analyses.map(a=>a.why).join(" | "),c.analyses.map(a=>a.takeaway).join(" | ")])].map(r=>r.map(q).join(";")).join("\r\n");
+const sel=(key,label,...o)=>ctl(key,el("select",{"aria-label":label,style:"max-width:230px"},o));
+$("v-all").append(el("h2",{},"Все дела за "+D.coverage.months+" месяцев"),share,el("h3",{},"Чем закончились"),sum,el("div",{class:"row filters"},
+ ctl("q",el("input",{type:"search",placeholder:"Номер дела или название стороны","aria-label":"Поиск"})),
+ sel("role","Роль WB",opt("","WB в любой роли"),opt("ответчик","Иски к WB"),opt("истец","Иски от WB")),sel("court","Суд",opt("","Все суды"),...courts.map(c=>opt(c,c))),
+ ctl("min",el("input",{type:"number",min:0,placeholder:"Сумма от, ₽","aria-label":"Сумма от",style:"width:140px"})),
+ sel("ana","Разбор",opt("","С разбором и без"),opt("1","Только с разбором")),sel("sort","Порядок",opt("date","Сначала новые"),opt("amount","Сначала крупные")),
+ el("button",{class:"btn",onclick:save},"Скачать таблицу")),res);
+function pool(){const s=S.q.trim().toLowerCase();return D.cases.filter(c=>(!S.role||c.role==S.role)&&(!S.court||c.court==S.court)&&(!S.min||(c.amount||0)>=+S.min)&&(!S.ana||c.analyses.length)&&(!s||[c.number,...c.plaintiffs,...c.defendants].join(" ").toLowerCase().includes(s)))}
+function rows(){return pool().filter(c=>S.cat=="all"||c.cat==S.cat).sort((a,b)=>S.sort=="amount"?(b.amount||0)-(a.amount||0):b.date.localeCompare(a.date))}
+function drawAll(){const p=pool(),k=c=>c=="all"?p.length:p.filter(x=>x.cat==c).length,w=k("win")+k("part"),t=w+k("lose"),R=rows();
+ share.textContent=t?`Суд назвал победителя в ${pl(t,"деле","делах","делах")}. У WB выиграли полностью или частично в ${Math.round(w/t*100)}% из них.`:"Дел с победителем в этой выборке нет.";
+ sum.replaceChildren(...Object.keys(TOTAL).map(c=>el("button",{class:c,"aria-pressed":String(S.cat==c),onclick:()=>{S.cat=c;S.lim=50;drawAll()}},el("strong",{},n(k(c))),TOTAL[c])));
+ res.replaceChildren(el("h3",{},"Таблица дел"),R.length?table(R.slice(0,S.lim),drawAll):el("p",{class:"empty"},"Таких дел нет. Измените фильтры."),el("p",{class:"foot row"},R.length?`Показано ${n(Math.min(S.lim,R.length))} из ${n(R.length)}.`:null,R.length>S.lim?el("button",{class:"btn",onclick:()=>{S.lim+=100;drawAll()}},"Показать ещё"):null))}
+function save(){const q=v=>{v=String(v??"");if(/^[=+\-@\t]/.test(v))v="'"+v;return'"'+v.replace(/"/g,'""')+'"'};const h=["Номер","Подано","Результат","Роль WB","Истцы","Ответчики","Суд","Сумма иска","Исход","Достоверность","Ссылка","Почему","Вывод"];
+ const t=[h,...rows().map(c=>[c.number,dt(c.date),CAT[c.cat],c.role,c.plaintiffs.join("; "),c.defendants.join("; "),c.court,c.amount,c.outcome_text,c.confidence,c.url,c.analyses.map(a=>a.why).join(" | "),c.analyses.map(a=>a.takeaway).join(" | ")])].map(r=>r.map(q).join(";")).join("\r\n");
  const a=el("a",{href:URL.createObjectURL(new Blob(["﻿"+t],{type:"text/csv"})),download:"sudy-wb-"+D.today+".csv"});a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1e3)}
-draw();
+/* ---------- пояснения ---------- */
+const key=(k,t)=>[el("dt",{},el("span",{class:"chip "+k},CAT[k])),el("dd",{},t)];
+$("v-help").append(el("h2",{},"Что означают цвета"),el("dl",{},key("win","Суд полностью решил дело против Wildberries."),key("part","Иск к Wildberries удовлетворили частично."),key("lose","В иске к Wildberries отказали. Или Wildberries сам подал иск и выиграл его, полностью или частично."),key("wait","Дело ещё рассматривается, результата нет."),key("none","Иск вернули, дело прекратили, это банкротство или WB в нём не сторона.")),
+ el("h2",{},"Откуда данные"),el("p",{class:"lead"},"Из картотеки арбитражных дел через сервис Чекко. Робот собирает их каждое утро. Новые дела и решения появляются с задержкой 1–3 дня, поэтому отчёт за сегодня обычно пустой, а за вчера ещё неполный."),
+ el("h3",{},"Что такое отчёт за день"),el("p",{class:"lead"},"До "+dt(base)+" включительно это дела, поданные в этот день. С "+dt(shift(base,1))+" это дела и решения, которые робот впервые увидел в этот день."),
+ el("h3",{},"Чего в данных нет"),el("p",{class:"lead"},"Сумма в таблице показывает, сколько требовали, а не сколько присудили. Победителя определяет автоматика Чекко, поэтому важные дела проверяйте по ссылке в картотеке."),
+ ...(D.orphans.length?[el("h2",{},"Разборы дел, которых нет в таблице"),...D.orphans.flatMap(o=>[el("h3",{},o.number),el("div",{class:"det"},o.analyses.flatMap(ana))])]:[]));
+/* ---------- разделы ---------- */
+function show(v){document.querySelectorAll("nav button").forEach(b=>b.setAttribute("aria-selected",String(b.dataset.v==v)));for(const s of["day","all","help"])$("v-"+s).hidden=s!=v;if(v=="day")drawDay();if(v=="all")drawAll()}
+function go(d){location.hash=d}
+function route(){const h=location.hash.slice(1);if(/^\d{4}-\d\d-\d\d$/.test(h)&&!isNaN(new Date(h))){day=h>D.today?D.today:h<minDay?minDay:h;show("day")}else show(["all","help"].includes(h)?h:"day")}
+document.querySelectorAll("nav button").forEach(b=>b.addEventListener("click",()=>{location.hash=b.dataset.v=="day"?day:b.dataset.v}));
+$("demo").hidden=!D.demo;$("upd").textContent="Обновлено "+D.built+(D.demo||D.coverage.done>=D.coverage.total?"":". База ещё собирается, цифры изменятся");
+addEventListener("hashchange",route);route();
 </script></body></html>

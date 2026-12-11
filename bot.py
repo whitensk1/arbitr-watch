@@ -9,6 +9,7 @@
 import html
 import json
 import os
+import re
 import sys
 import time
 import urllib.error
@@ -19,8 +20,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 STATE = ROOT / "data" / "bot_state.json"
 MSK = timezone(timedelta(hours=3))
-HELP = ("Статистика арбитражных дел Wildberries.\n\n/stats – сводка за день и за всё время\n"
-        "/week – за 7 дней\n/top – крупнейшие удачные дела против WB\n/id – ваш номер в Telegram")
+HELP = ("Статистика арбитражных дел Wildberries.\n\n/stats – итоги за всё время\n"
+        "/day – отчёт за последний день, /day 10.12 – за любой из 60 дней\n/week – за 7 дней\n/top – крупнейшие удачные дела против WB\n/id – ваш номер в Telegram")
 
 
 class BotError(Exception):
@@ -89,8 +90,8 @@ day_ru = lambda s: ".".join(reversed(s.split("-")))
 
 
 def money(x):
-    if x is None:
-        return "сумма не указана"
+    if not x:
+        return "неуказанную сумму"
     return f"{x / 1e6:.1f} млн ₽".replace(".", ",") if x >= 1e6 else num(round(x)) + " ₽"
 
 
@@ -105,43 +106,77 @@ def case_lines(top):
     return out
 
 
-def period_lines(p):
-    out = [f"Новых дел: <b>{num(p['new'])}</b>", f"Новых результатов: <b>{num(p['decided'])}</b>"]
-    if p["decided"]:
-        out += [f"  удачных против WB: <b>{num(p['against'])}</b>", f"  выиграл WB: <b>{num(p['wb'])}</b>"]
-    if p["top"]:
-        out += ["", "<b>Крупнейшие удачные:</b>", *case_lines(p["top"])]
-    return out
+def result_lines(p):
+    if not p["decided"]:
+        return ["Новых результатов нет."]
+    out = [f"Новых результатов: <b>{num(p['decided'])}</b>", f"🟢 выиграли у WB: <b>{num(p['against'])}</b>",
+           f"🔴 выиграл WB: <b>{num(p['wb'])}</b>"]
+    return out + (["", "<b>Крупнейшие победы над WB</b>", *case_lines(p["top"])] if p["top"] else [])
+
+
+def new_lines(p):
+    if not p["new"]:
+        return ["Новых дел нет."]
+    return [f"Новых дел: <b>{num(p['new'])}</b>", "", "<b>Крупнейшие новые дела</b>", *case_lines(p["top_new"])]
 
 
 def total_lines(s):
     t = s["total"]
     share = f" ({round(t['against'] / t['decided'] * 100)}%)" if t["decided"] else ""
-    return [f"<b>Дела за {s['months']} мес.: {num(t['cases'])}</b>", f"С результатом: {num(t['decided'])}",
-            f"  удачных против WB: {num(t['against'])}{share}", f"  выиграл WB: {num(t['wb'])}",
-            f"Рассматриваются: {num(t['pending'])}"]
+    return [f"<b>Дела за {s['months']} мес.: {num(t['cases'])}</b>", f"🟢 выиграли у WB: {num(t['against'])}{share}",
+            f"🔴 выиграл WB: {num(t['wb'])}", f"⚪ ещё рассматриваются: {num(t['pending'])}"]
+
+
+def last_day(s):
+    """Последний день, за который что-то есть: данные из судов приходят с задержкой 1-3 дня."""
+    return max((d for d, p in s["days"].items() if p["new"] or p["decided"]), default=s["day"])
+
+
+def day_text(s, day):
+    p = s["days"].get(day)
+    title = f"<b>Суды Wildberries за {day_ru(day)}</b>"
+    if p is None:
+        return f"{title}\n\nОтчёта нет. Есть дни с {day_ru(min(s['days']))} по {day_ru(max(s['days']))}."
+    if p["decided"] is None:
+        return "\n".join([title, "", *new_lines(p), "", "Кто выиграл в этот день, неизвестно: робот тогда ещё не следил за результатами."])
+    return "\n".join([title, "", *result_lines(p), "", *new_lines(p)])
+
+
+def parse_day(text, s):
+    """10.12, 10.12.2026 или пусто. Без года берём последнюю такую дату."""
+    if not text:
+        return last_day(s)
+    m = re.fullmatch(r"(\d{1,2})\.(\d{1,2})(?:\.(\d{4}))?", text)
+    try:
+        today = date.fromisoformat(s["day"])
+        d = date(int(m[3] or today.year), int(m[2]), int(m[1]))
+        return (d if m[3] or d <= today else d.replace(year=d.year - 1)).isoformat()
+    except (TypeError, ValueError):
+        return None
 
 
 def text_for(s, kind="stats"):
     day = day_ru(s["day"])
     if kind == "top":
-        lines = ["<b>Крупнейшие удачные дела против WB</b>", "", *case_lines(s["total"]["top"])]
+        lines = ["<b>Крупнейшие победы над WB</b>", "", *case_lines(s["total"]["top"])]
     elif kind == "week":
         lines = [f"<b>Суды Wildberries за 7 дней, по {day}</b>", "", *(
-            ["Робот только начал следить за изменениями, цифры появятся завтра."] if s["first_run"] else period_lines(s["week"]))]
-    elif s["first_run"]:
-        lines = [f"<b>Суды Wildberries, {day}</b>", "", *total_lines(s)]
+            ["Робот только начал следить за изменениями, цифры появятся завтра."] if s["first_run"]
+            else [*result_lines(s["week"]), "", *new_lines(s["week"])])]
+    elif kind == "post" and not s["first_run"]:
+        lines = [day_text(s, s["day"]), "", *total_lines(s)]
     else:
-        lines = [f"<b>Суды Wildberries, {day}</b>", "", *period_lines(s["today"]), "", *total_lines(s)]
+        lines = [f"<b>Суды Wildberries, {day}</b>", "", *total_lines(s)]
     if (datetime.now(MSK).date() - date.fromisoformat(s["day"])).days > 1:
         lines += ["", f"Внимание: данные не обновлялись с {day}."]
     return "\n".join(lines)
 
 
-def send(chat, text):
+def send(chat, text, day=None):
     extra = {}
     if os.environ.get("SITE_URL"):
-        extra["reply_markup"] = {"inline_keyboard": [[{"text": "Все дела на сайте", "url": os.environ["SITE_URL"]}]]}
+        extra["reply_markup"] = {"inline_keyboard": [[{"text": "Открыть отчёт за день" if day else "Все дела на сайте",
+                                                        "url": os.environ["SITE_URL"] + ("#" + day if day else "#all")}]]}
     api("sendMessage", chat_id=chat, text=text, parse_mode="HTML",
         link_preview_options={"is_disabled": True}, **extra)
 
@@ -151,7 +186,7 @@ def post(force=False):
     s = get_stats()
     if not force and state().get("posted") == s["day"]:
         return f"сводка за {day_ru(s['day'])} уже опубликована, новых данных нет"
-    send(env("CHANNEL_ID"), text_for(s))
+    send(env("CHANNEL_ID"), text_for(s, "post"), None if s["first_run"] else s["day"])
     state(posted=s["day"])
     return f"опубликована сводка за {day_ru(s['day'])}"
 
@@ -163,6 +198,10 @@ def answer(msg):
     admins = os.environ.get("ADMIN_IDS", "").replace(",", " ").split()
     if cmd in ("/stats", "/week", "/top"):
         send(chat, text_for(get_stats(), cmd[1:]))
+    elif cmd == "/day":
+        s = get_stats()
+        day = parse_day(words[1] if len(words) > 1 else "", s)
+        send(chat, day_text(s, day) if day else "Напишите дату так: /day 10.12", day)
     elif cmd == "/post" and user in admins:
         send(chat, html.escape(post(force=True)))
     elif cmd == "/id":
@@ -210,7 +249,7 @@ def main():
             poll(0)
         elif cmd == "show":
             s = get_stats()
-            print("\n\n———\n\n".join(text_for(s, k) for k in ("stats", "week", "top")))
+            print("\n\n———\n\n".join([text_for(s, "post"), day_text(s, last_day(s)), text_for(s, "week"), text_for(s, "top")]))
         else:
             print(__doc__)
             return 2
