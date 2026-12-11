@@ -4,7 +4,7 @@
   bot.py serve   работает постоянно: отвечает на команды и раз в день публикует сводку
   bot.py post    опубликовать сводку в канал один раз (для планировщика cron)
   bot.py once    ответить на накопившиеся команды и выйти (для cron раз в минуту)
-  bot.py show    показать текст сводки, ничего не отправляя
+  bot.py show    показать ответы бота и сводку, ничего не отправляя
 """
 import html
 import json
@@ -20,11 +20,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 STATE = ROOT / "data" / "bot_state.json"
 MSK = timezone(timedelta(hours=3))
-HELP = ("Статистика арбитражных дел Wildberries.\n\n/stats – итоги за всё время\n"
-        "/day – отчёт за последний день, /day 10.12 – за любой из 60 дней\n/wins – у кого получилось выиграть у WB за 7 дней\n/week – вся статистика за 7 дней\n/top – крупнейшие удачные дела против WB\n/id – ваш номер в Telegram")
-
-WINS = "🟢 Выиграли за неделю"
-KEYBOARD = {"keyboard": [[{"text": WINS}]], "resize_keyboard": True, "is_persistent": True}
+FIND = "🔎 Найти дела"
+KEYBOARD = {"keyboard": [[{"text": FIND}]], "resize_keyboard": True, "is_persistent": True}
+PAGE = 10  # дел в одном сообщении, иначе не влезает в предел Telegram
 
 
 class BotError(Exception):
@@ -109,26 +107,44 @@ def case_lines(top):
     return out
 
 
-def wins_text(s):
-    w = s["wins"]
-    out = [f"<b>Выиграли у WB за неделю, {day_ru(w['since'])[:5]}–{day_ru(s['day'])}</b>", ""]
-    if s["day"] < w["tracked"]:
-        return "\n".join(out + [f"Список начнёт заполняться с {day_ru(w['tracked'])}: с этого дня робот записывает новые решения."])
-    out.append(f"Дел: <b>{num(w['count'])}</b>" if w["count"] else "Новых побед пока нет.")
-    day = None
-    for c in w["list"]:
-        if c["day"] != day:
-            day = c["day"]
-            out += ["", f"<b>{day_ru(day)[:5]}</b>"]
+def stale(s):
+    day = date.fromisoformat(s["day"])
+    return ["", f"Внимание: данные не обновлялись с {day_ru(s['day'])}."] if (datetime.now(MSK).date() - day).days > 1 else []
+
+
+def found_text(s):
+    b = s["big"]
+    cases = b["list"]
+    out = [f"<b>Дела, которые Wildberries проиграл, {day_ru(b['since'])} – {day_ru(s['day'])}</b>",
+           f"Сумма иска больше {num(b['amount'])} ₽", ""]
+    note = (["", f"Здесь дела, поданные в суд за эти три месяца. Более старые добавятся, если решение по ним вышло с {day_ru(b['tracked'])}."]
+            if b["since"] < b["tracked"] else [])
+    if not cases:
+        return "\n".join(out + ["Таких дел не нашлось.", *note, *stale(s)])
+    part, active = sum(c["result"] == "частично" for c in cases), sum(c["active"] for c in cases)
+    out += [f"Нашёл дел: <b>{num(len(cases))}</b>", f"🟢 WB проиграл полностью: <b>{num(len(cases) - part)}</b>",
+            f"🟡 WB проиграл частично: <b>{num(part)}</b>"]
+    if active:
+        out += ["", f"⏳ Из них ещё не закончены: {num(active)}. Решение по ним могут обжаловать."]
+    return "\n".join(out + note + stale(s))
+
+
+def list_page(s, page):
+    """Страница списка и кнопки для перехода. Сначала дела с самой большой суммой иска."""
+    cases = s["big"]["list"]
+    last = max(0, (len(cases) - 1) // PAGE)
+    page = min(page, last)
+    start = page * PAGE
+    out = [f"<b>WB проиграл: дела {start + 1}–{min(start + PAGE, len(cases))} из {num(len(cases))}</b>",
+           "Нажмите на номер, и дело откроется в картотеке судов."] if cases else ["Таких дел не нашлось."]
+    for i, c in enumerate(cases[start:start + PAGE], start + 1):
+        line, court = case_lines([c])[0].split("\n")
         who = html.escape(", ".join(c["plaintiffs"])[:80])
-        out += case_lines([c]) + ([f"  Истец: {who}"] if who else [])
-    if w["count"] > len(w["list"]):
-        out += ["", f"Показаны {len(w['list'])} из {num(w['count'])}, остальные на сайте."]
-    if w["since"] < w["tracked"]:
-        out += ["", f"Неделя пока неполная: робот записывает решения с {day_ru(w['tracked'])}."]
-    if w["list"]:
-        out += ["", "Нажмите на номер дела. Документы суда лежат там на вкладке «Электронное дело»."]
-    return "\n".join(out)
+        out += ["", f"{i}. {line[2:]}", court.strip()] + ([f"Истец: {who}"] if who else [])
+        if c["active"]:
+            out.append("⏳ дело ещё не закончено")
+    nav = [{"text": t, "callback_data": f"list:{n}"} for t, n in (("← Назад", page - 1), ("Дальше →", page + 1)) if 0 <= n <= last]
+    return "\n".join(out), {"inline_keyboard": [nav] if nav else []}
 
 
 def result_lines(p):
@@ -152,11 +168,6 @@ def total_lines(s):
             f"🔴 выиграл WB: {num(t['wb'])}", f"⚪ ещё рассматриваются: {num(t['pending'])}"]
 
 
-def last_day(s):
-    """Последний день, за который что-то есть: данные из судов приходят с задержкой 1-3 дня."""
-    return max((d for d, p in s["days"].items() if p["new"] or p["decided"]), default=s["day"])
-
-
 def day_text(s, day):
     p = s["days"].get(day)
     title = f"<b>Суды Wildberries за {day_ru(day)}</b>"
@@ -167,44 +178,24 @@ def day_text(s, day):
     return "\n".join([title, "", *result_lines(p), "", *new_lines(p)])
 
 
-def parse_day(text, s):
-    """10.12, 10.12.2026 или пусто. Без года берём последнюю такую дату."""
-    if not text:
-        return last_day(s)
-    m = re.fullmatch(r"(\d{1,2})\.(\d{1,2})(?:\.(\d{4}))?", text)
-    try:
-        today = date.fromisoformat(s["day"])
-        d = date(int(m[3] or today.year), int(m[2]), int(m[1]))
-        return (d if m[3] or d <= today else d.replace(year=d.year - 1)).isoformat()
-    except (TypeError, ValueError):
-        return None
-
-
-def text_for(s, kind="stats"):
-    day = day_ru(s["day"])
-    if kind == "top":
-        lines = ["<b>Крупнейшие победы над WB</b>", "", *case_lines(s["total"]["top"])]
-    elif kind == "week":
-        lines = [f"<b>Суды Wildberries за 7 дней, по {day}</b>", "", *(
-            ["Робот только начал следить за изменениями, цифры появятся завтра."] if s["first_run"]
-            else [*result_lines(s["week"]), "", *new_lines(s["week"])])]
-    elif kind == "post" and not s["first_run"]:
-        lines = [day_text(s, s["day"]), "", *total_lines(s)]
+def post_text(s):
+    if s["first_run"]:
+        lines = [f"<b>Суды Wildberries, {day_ru(s['day'])}</b>", "", *total_lines(s)]
     else:
-        lines = [f"<b>Суды Wildberries, {day}</b>", "", *total_lines(s)]
-    if (datetime.now(MSK).date() - date.fromisoformat(s["day"])).days > 1:
-        lines += ["", f"Внимание: данные не обновлялись с {day}."]
-    return "\n".join(lines)
+        lines = [day_text(s, s["day"]), "", *total_lines(s)]
+    return "\n".join(lines + stale(s))
 
 
-def send(chat, text, day=None, markup=None):
-    """day: дата отчёта или «wins», от неё зависит, куда ведёт кнопка под сообщением."""
-    extra = {"reply_markup": markup} if markup else {}
-    if os.environ.get("SITE_URL") and not markup:
-        title = "Открыть список на сайте" if day == "wins" else "Открыть отчёт за день" if day else "Все дела на сайте"
-        extra["reply_markup"] = {"inline_keyboard": [[{"text": title, "url": os.environ["SITE_URL"] + "#" + (day or "all")}]]}
+def send(chat, text, markup=None):
     api("sendMessage", chat_id=chat, text=text, parse_mode="HTML",
-        link_preview_options={"is_disabled": True}, **extra)
+        link_preview_options={"is_disabled": True}, **({"reply_markup": markup} if markup else {}))
+
+
+def site_button(s):
+    if not os.environ.get("SITE_URL"):
+        return None
+    title, tab = ("Все дела на сайте", "all") if s["first_run"] else ("Открыть отчёт за день", s["day"])
+    return {"inline_keyboard": [[{"text": title, "url": f"{os.environ['SITE_URL']}#{tab}"}]]}
 
 
 def post(force=False):
@@ -212,41 +203,54 @@ def post(force=False):
     s = get_stats()
     if not force and state().get("posted") == s["day"]:
         return f"сводка за {day_ru(s['day'])} уже опубликована, новых данных нет"
-    send(env("CHANNEL_ID"), text_for(s, "post"), None if s["first_run"] else s["day"])
+    send(env("CHANNEL_ID"), post_text(s), site_button(s))
     state(posted=s["day"])
     return f"опубликована сводка за {day_ru(s['day'])}"
 
 
 def answer(msg):
     chat, user = msg["chat"]["id"], str(msg.get("from", {}).get("id", ""))
+    private = msg["chat"].get("type") == "private"
     words = (msg.get("text") or "").split()
     cmd = words[0].split("@")[0].lower() if words else ""
     admins = os.environ.get("ADMIN_IDS", "").replace(",", " ").split()
-    if cmd == "/wins" or msg.get("text") == WINS:
-        send(chat, wins_text(get_stats()), "wins")
-    elif cmd in ("/stats", "/week", "/top"):
-        send(chat, text_for(get_stats(), cmd[1:]))
-    elif cmd == "/day":
-        s = get_stats()
-        day = parse_day(words[1] if len(words) > 1 else "", s)
-        send(chat, day_text(s, day) if day else "Напишите дату так: /day 10.12", day)
-    elif cmd == "/post" and user in admins:
+    if cmd == "/post" and user in admins:
         send(chat, html.escape(post(force=True)))
     elif cmd == "/id":
         send(chat, "Ваш номер: " + user)
-    elif cmd in ("/start", "/help"):
-        # Кнопка внизу экрана нужна только в личной переписке.
-        send(chat, HELP, markup=KEYBOARD if msg["chat"].get("type") == "private" else None)
+    elif cmd == "/start" or private:
+        # В личной переписке на любое сообщение отвечаем поиском: команды помнить не нужно.
+        if private:
+            send(chat, "Ищу дела, которые Wildberries проиграл…", KEYBOARD)  # кнопка внизу экрана
+        s = get_stats()
+        send(chat, found_text(s), {"inline_keyboard": [[{"text": "📋 Показать список", "callback_data": "list"}]]}
+             if s["big"]["list"] else None)
+
+
+def press(query):
+    """Кнопка под сообщением: «list» присылает список, «list:2» перелистывает его."""
+    api("answerCallbackQuery", callback_query_id=query["id"])
+    msg, m = query.get("message"), re.fullmatch(r"list(?::(\d{1,4}))?", query.get("data", ""))
+    if not msg or not m:
+        return
+    text, markup = list_page(get_stats(), int(m[1] or 0))
+    if m[1] is None:
+        send(msg["chat"]["id"], text, markup)
+    else:
+        api("editMessageText", chat_id=msg["chat"]["id"], message_id=msg["message_id"], text=text, parse_mode="HTML",
+            link_preview_options={"is_disabled": True}, reply_markup=markup)
 
 
 def poll(wait):
-    for u in api("getUpdates", wait=wait, offset=state().get("offset", 0), timeout=wait, allowed_updates=["message"]):
+    for u in api("getUpdates", wait=wait, offset=state().get("offset", 0), timeout=wait, allowed_updates=["message", "callback_query"]):
         state(offset=u["update_id"] + 1)
-        if "message" in u:
-            try:
+        try:
+            if "message" in u:
                 answer(u["message"])
-            except BotError as e:
-                print("Ошибка ответа:", e, flush=True)
+            elif "callback_query" in u:
+                press(u["callback_query"])
+        except BotError as e:
+            print("Ошибка ответа:", e, flush=True)
 
 
 def serve():
@@ -278,7 +282,7 @@ def main():
             poll(0)
         elif cmd == "show":
             s = get_stats()
-            print("\n\n———\n\n".join([text_for(s, "post"), day_text(s, last_day(s)), wins_text(s), text_for(s, "week"), text_for(s, "top")]))
+            print("\n\n———\n\n".join([found_text(s), list_page(s, 0)[0], post_text(s)]))
         else:
             print(__doc__)
             return 2

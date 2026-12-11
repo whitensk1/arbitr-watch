@@ -103,25 +103,38 @@ class Summary(unittest.TestCase):
                 self.assertEqual(s["days"]["2026-12-11"]["new"], 0)
                 self.assertEqual(s["days"]["2026-12-01"]["new"], 2)
                 self.assertIsNone(s["days"]["2026-12-01"]["decided"])
-                self.assertIn("начнёт заполняться с 12.12.2026", bot.wins_text(s))
         t = s["days"]["2026-12-12"]
         self.assertEqual((s["first_run"], t["new"], t["decided"], t["against"], t["wb"]), (False, 1, 2, 1, 1))
         self.assertEqual([c["number"] for c in t["top"]], ["А40-1/2026"])
         w = s["wins"]
         self.assertEqual((w["since"], w["tracked"], w["count"]), ("2026-12-06", "2026-12-12", 1))
         self.assertEqual([(c["number"], c["day"]) for c in w["list"]], [("А40-1/2026", "2026-12-12")])
-        text = bot.wins_text(s)
-        self.assertIn("А40-1/2026", text)
-        self.assertNotIn("А40-2/2026", text)
+
+    def test_big_cases(self):
+        db = store.connect(":memory:")
+        pend = dict(Победитель="Не определен", ИсходТекст="", ПрАктив=True)
+        big = lambda n, **kw: rec(Номер=f"А40-{n}/2026", СуммИск=2e6, **kw)
+        first = [big(1), big(2, Дата="2026-05-01", **pend), big(3, Дата="2026-05-01"), big(4, Победитель="Ответчик"),
+                 rec(Номер="А40-5/2026", СуммИск=1250000), big(6, ИсходТекст="Иск удовлетворен частично")]
+        for day, recs in ((11, first), (12, [big(2, Дата="2026-05-01")])):
+            collect.collect(db, "k", {**CFG, "lookback_months": 1}, today=date(2026, 12, day),
+                            fetch=lambda key, r=recs, **p: answer(r))
+        b = stats.build(db, CFG)["big"]
+        self.assertEqual(b["since"], "2026-09-12")
+        # 2: старое дело, решение увидели 12.12. 3: решено до первого сбора, когда именно, неизвестно.
+        self.assertEqual([c["number"] for c in b["list"]], ["А40-1/2026", "А40-2/2026", "А40-6/2026"])
+        self.assertEqual(stats.months_back("2026-05-31", 3), "2026-02-28")
+        self.assertEqual(stats.months_back("2026-02-10", 3), "2025-11-10")
 
 
 class Bot(unittest.TestCase):
     STATS = {"day": "2026-12-12", "first_run": False, "months": 12,
              "days": {"2026-12-12": {"new": 0, "decided": 1, "against": 1, "wb": 0, "top_new": [], "top": [
                  {"number": "А40-1/2026", "url": "https://kad.arbitr.ru/Card/1", "amount": 1500000, "court": "АС <Москвы>", "result": "проиграл"}]}},
-             "wins": {"since": "2026-12-06", "tracked": "2026-12-12", "count": 0, "list": []},
-             "week": {"new": 0, "decided": 0, "against": 0, "wb": 0, "top": [], "top_new": []},
-             "total": {"cases": 10, "decided": 4, "against": 3, "wb": 1, "pending": 5, "top": []}}
+             "big": {"since": "2026-09-12", "months": 3, "amount": 1250000, "tracked": "2026-12-12", "list": [
+                 {"number": f"А40-{n}/2026", "url": f"https://kad.arbitr.ru/Card/{n}", "amount": 5e6, "court": "АС <Москвы>",
+                  "result": "частично" if n == 1 else "проиграл", "active": n == 2, "plaintiffs": ["ООО \"А&Б\""]} for n in range(1, 24)]},
+             "total": {"cases": 10, "decided": 4, "against": 3, "wb": 1, "pending": 5}}
 
     def setUp(self):
         self.sent = []
@@ -141,26 +154,37 @@ class Bot(unittest.TestCase):
         self.assertIn("АС &lt;Москвы&gt;", self.sent[0]["text"])
         self.assertIn("(75%)", self.sent[0]["text"])
 
-    def test_day_command(self):
-        for text, want in [("/day", "2026-12-12"), ("/day 12.12", "2026-12-12"), ("/day 13.12", "2025-12-13"),
-                           ("/day 10.12.2026", "2026-12-10"), ("/day завтра", None), ("/day 31.02", None)]:
-            arg = text.split()[1] if " " in text else ""
-            self.assertEqual(bot.parse_day(arg, self.STATS), want, text)
-        bot.answer({"chat": {"id": 5}, "from": {"id": 8}, "text": "/day 12.12"})
-        self.assertIn("за 12.12.2026", self.sent[0]["text"])
-        self.assertTrue(self.sent[0]["reply_markup"]["inline_keyboard"][0][0]["url"].endswith("#2026-12-12"))
-        bot.answer({"chat": {"id": 5}, "from": {"id": 8}, "text": "/day 01.01.2020"})
-        self.assertIn("Отчёта нет", self.sent[1]["text"])
+    def test_start_then_list(self):
+        for text in ("/start", bot.FIND, "привет"):
+            self.sent.clear()
+            bot.answer({"chat": {"id": 5, "type": "private"}, "from": {"id": 8}, "text": text})
+            self.assertIn("keyboard", self.sent[0]["reply_markup"])
+            self.assertIn("Нашёл дел: <b>23</b>", self.sent[1]["text"])
+            self.assertIn("частично: <b>1</b>", self.sent[1]["text"])
+        data = self.sent[1]["reply_markup"]["inline_keyboard"][0][0]["callback_data"]
+        msg = {"chat": {"id": 5}, "message_id": 9}
+        bot.press({"id": "q", "data": data, "message": msg})
+        page = self.sent[-1]
+        self.assertNotIn("message_id", page)
+        self.assertIn("дела 1–10 из 23", page["text"])
+        self.assertIn('1. <a href="https://kad.arbitr.ru/Card/1">А40-1/2026</a>', page["text"])
+        nav = lambda: [b["callback_data"] for row in self.sent[-1]["reply_markup"]["inline_keyboard"] for b in row]
+        self.assertEqual(nav(), ["list:1"])
+        bot.press({"id": "q", "data": "list:1", "message": msg})
+        self.assertEqual((nav(), self.sent[-1]["message_id"]), (["list:0", "list:2"], 9))
+        bot.press({"id": "q", "data": "list:99", "message": msg})
+        self.assertIn("дела 21–23 из 23", self.sent[-1]["text"])
+        self.assertEqual(nav(), ["list:1"])
+        self.sent.clear()
+        bot.press({"id": "q", "data": "чужое", "message": msg})
+        self.assertEqual(len(self.sent), 1)
 
-    def test_wins_button(self):
-        bot.answer({"chat": {"id": 5, "type": "private"}, "from": {"id": 8}, "text": "/start"})
-        button = self.sent[0]["reply_markup"]["keyboard"][0][0]["text"]
-        bot.answer({"chat": {"id": -5, "type": "group"}, "from": {"id": 8}, "text": "/start"})
-        self.assertNotIn("keyboard", self.sent[1]["reply_markup"])
-        for text in (button, "/wins"):
-            bot.answer({"chat": {"id": 5}, "from": {"id": 8}, "text": text})
-            self.assertIn("Новых побед пока нет", self.sent[-1]["text"])
-            self.assertTrue(self.sent[-1]["reply_markup"]["inline_keyboard"][0][0]["url"].endswith("#wins"))
+    def test_group_answers_only_to_start(self):
+        bot.answer({"chat": {"id": -5, "type": "group"}, "from": {"id": 8}, "text": "привет"})
+        self.assertEqual(self.sent, [])
+        bot.answer({"chat": {"id": -5, "type": "group"}, "from": {"id": 8}, "text": "/start@wb_bot"})
+        self.assertEqual(len(self.sent), 1)
+        self.assertNotIn("keyboard", self.sent[0]["reply_markup"])
 
     def test_only_admin_can_post(self):
         bot.answer({"chat": {"id": 5}, "from": {"id": 8}, "text": "/post"})

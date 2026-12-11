@@ -1,8 +1,11 @@
 """Короткая сводка stats.json: её читает Telegram-бот."""
+import calendar
 import json
 from datetime import date, timedelta
 
 DECIDED = ("проиграл", "частично", "выиграл")
+# Что ищет бот по «Старту». Дела поменьше часто идут в упрощённом порядке, материалов по ним не посмотреть.
+BIG_MONTHS, BIG_AMOUNT = 3, 1_250_000
 
 
 def against(result, role):
@@ -47,6 +50,27 @@ def wins(db, first, until, limit=20):
                      for r in won[:limit]]}
 
 
+def months_back(day, n):
+    d = date.fromisoformat(day)
+    y, m = divmod(d.year * 12 + d.month - 1 - n, 12)
+    return date(y, m + 1, min(d.day, calendar.monthrange(y, m + 1)[1])).isoformat()
+
+
+def big(db, first, until):
+    """Крупные дела, которые WB проиграл: поданы за три месяца или за это время робот увидел решение.
+
+    Дат решений Чекко не даёт, поэтому старые дела с решением до первого сбора сюда не попадают.
+    """
+    since = months_back(until, BIG_MONTHS)
+    rows = db.execute("SELECT * FROM cases WHERE amount>? AND (date>=? OR number IN "
+                      "(SELECT number FROM events WHERE kind='result' AND day>=? AND day>?)) "
+                      "ORDER BY amount DESC, number", (BIG_AMOUNT, since, since, first))
+    return {"since": since, "months": BIG_MONTHS, "amount": BIG_AMOUNT,
+            "tracked": (date.fromisoformat(first) + timedelta(days=1)).isoformat(),
+            "list": [{**brief(r), "active": bool(r["active"]), "plaintiffs": json.loads(r["plaintiffs"])[:2]}
+                     for r in rows if against(r["result"], r["role"])]}
+
+
 def days(db, first, last, count=60):
     """Отчёт за каждый из последних дней: {'2026-12-10': {...}}."""
     out, d = {}, date.fromisoformat(last)
@@ -69,9 +93,9 @@ def build(db, cfg):
     cases = db.execute("SELECT * FROM cases").fetchall()
     won = [c for c in cases if against(c["result"], c["role"])]
     decided = sum(c["result"] in DECIDED for c in cases)
-    since = (date.fromisoformat(day) - timedelta(days=6)).isoformat()
     return {
         "day": day, "first_run": first == day, "months": cfg["lookback_months"],
-        "week": period(db, since, day), "days": days(db, first, day), "wins": wins(db, first, day),
+        "days": days(db, first, day), "wins": wins(db, first, day),
+        "big": big(db, first, day),
         "total": {"cases": len(cases), "decided": decided, "against": len(won), "wb": decided - len(won),
-                  "pending": sum(c["result"] == "рассматривается" for c in cases), "top": top(won, 10)}}
+                  "pending": sum(c["result"] == "рассматривается" for c in cases)}}
