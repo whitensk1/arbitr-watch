@@ -209,6 +209,11 @@ class Numbers(unittest.TestCase):
             analyze.sync(b, f)
             self.assertEqual(b.execute("SELECT number FROM analyses").fetchone()[0], "А40-1/2026")
 
+    def test_nothing_to_analyze_needs_no_library(self):
+        with tempfile.TemporaryDirectory() as d, mock.patch.dict("sys.modules", {"anthropic": None}):
+            s = analyze.analyze(store.connect(":memory:"), Path(d), {"max_analyses_per_run": 10})
+        self.assertEqual((s["ok"], s["errors"]), (0, []))
+
     def test_case_numbers(self):
         self.assertEqual(analyze.case_from_filename("A40-278544-2019_20191211_Reshenija.pdf"), "А40-278544/2019")
         self.assertIsNone(analyze.case_from_filename("решение.pdf"))

@@ -59,14 +59,14 @@ def sync(db, path):
 
 
 def analyze(db, folder, cfg):
-    import anthropic
-
     done = {r["file"] for r in db.execute("SELECT file FROM analyses")}
     queue = [f for f in sorted(folder.glob("*.pdf")) if f.name not in done]
     batch = queue[:cfg["max_analyses_per_run"]]
     stats = {"ok": 0, "left": len(queue) - len(batch), "errors": []}
     if not batch:
         return stats
+    import anthropic  # только когда есть что разбирать: на GitHub этой библиотеки нет
+
     client, schema = anthropic.Anthropic(), make_schema()
     for f in batch:
         try:
